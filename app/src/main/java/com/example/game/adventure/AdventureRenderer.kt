@@ -1,0 +1,1109 @@
+package com.example.game.adventure
+
+import android.graphics.Paint
+import android.graphics.Typeface
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.example.R
+import com.example.game.model.MoveId
+import com.example.game.model.ParticleKind
+import com.example.game.render.SpriteRigCatalog
+import com.example.game.render.drawArticulatedLegsSprite
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.floor
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/**
+ * Side-scrolling sunlit 2.5D CGI Renderer for "Chhota Bheem aur Krishna"!
+ * Draws:
+ * - Seamless parallax tiled arena backdrop (alternating mirrored tiles -> zero seams!)
+ * - Sculpted foreground grassy cliff terrain with pit ravines, stone platforms, & spikes
+ * - Glossy 3D-flipping Hill Climb Racing Gold Coins & Motichoor Laddoos (+10 HP heal glow)
+ * - Majestic glowing Golden Finish Gate at end of every level
+ * - Height-calibrated 3D CGI sprites: 4 ft Bheem & 6 ft Daanav (plus Boss Aura on Level 5!)
+ *   with punch speed-lines, crescent kick arcs, curved guard block shield, & flat K.O. fall!
+ */
+object AdventureRenderer {
+
+    private val calloutPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+    }
+
+    fun DrawScope.renderAdventure(
+        engine: AdventureEngine,
+        sprites: Map<Int, ImageBitmap>,
+        backdropBmp: ImageBitmap?
+    ) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return
+
+        // Zoomed-out framing so 4 ft Bheem, 6 ft Daanav (plus tall polearm), Boss & platforms fit cleanly
+        val ppm = (h * 0.145f).coerceAtLeast(32f)
+        val groundY = h * 0.82f + engine.shakeOffsetY
+        val camCenterX = w * 0.5f + engine.shakeOffsetX
+
+        fun worldToScreen(wx: Float, wy: Float): Offset = Offset(
+            x = camCenterX + (wx - engine.camX) * ppm,
+            y = groundY - (wy - (engine.camY - 1.55f)) * ppm * 0.85f
+        )
+
+        // 1. Seamless parallax-scrolling sunlit arena backdrop (mirrored alternate tiles)
+        if (backdropBmp != null) {
+            val scale = h / backdropBmp.height.toFloat()
+            val tileW = (backdropBmp.width * scale).coerceAtLeast(w * 0.55f)
+            val scrollPx = engine.camX * ppm * 0.22f
+            val baseIdx = floor(scrollPx / tileW).toInt()
+            val offsetX = -(scrollPx - baseIdx * tileW)
+            for (k in -1..3) {
+                val tx = offsetX + k * tileW
+                if (tx > w + tileW || tx + tileW < -tileW) continue
+                val mirror = (baseIdx + k) % 2 != 0
+                withTransform({
+                    if (mirror) scale(-1f, 1f, pivot = Offset(tx + tileW * 0.5f, h * 0.5f))
+                }) {
+                    drawImage(
+                        image = backdropBmp,
+                        dstOffset = IntOffset(tx.roundToInt(), 0),
+                        dstSize = IntSize(tileW.roundToInt() + 2, h.roundToInt())
+                    )
+                }
+            }
+        }
+
+        // Subtle warm golden sunlight atmospheric mist
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0x18FFE599), Color.Transparent, Color(0x30140E08))
+            ),
+            size = size
+        )
+
+        // 2. Sculpted grassy ground segments split cleanly by pit gaps
+        val level = engine.currentLevel
+        val minVisX = engine.camX - (w * 0.65f) / ppm
+        val maxVisX = engine.camX + (w * 0.65f) / ppm
+        val pits = level.pits.sortedBy { it.startX }
+        var segStart = -6f
+        for (pit in pits) {
+            if (pit.startX > segStart) {
+                drawGroundSegment(segStart, pit.startX, groundY, h, ::worldToScreen, minVisX, maxVisX)
+            }
+            // Dark chasm haze inside pit
+            val pL = worldToScreen(pit.startX, 0f).x
+            val pR = worldToScreen(pit.endX, 0f).x
+            if (pR >= 0f && pL <= w) {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xAA0C0A09), Color(0xEE070506)),
+                        startY = groundY,
+                        endY = h
+                    ),
+                    topLeft = Offset(pL, groundY),
+                    size = Size((pR - pL).coerceAtLeast(1f), h - groundY)
+                )
+            }
+            segStart = pit.endX
+        }
+        drawGroundSegment(segStart, level.lengthX + 12f, groundY, h, ::worldToScreen, minVisX, maxVisX)
+
+        // 3. Elevated stone platforms (Ninja Arashi–style temple ledges!)
+        for (plat in level.platforms) {
+            if (plat.x + plat.width < minVisX || plat.x > maxVisX) continue
+            val tl = worldToScreen(plat.x, plat.y)
+            val br = worldToScreen(plat.x + plat.width, plat.y - plat.height)
+            val pw = (br.x - tl.x).coerceAtLeast(8f)
+            val ph = (br.y - tl.y).coerceAtLeast(14f)
+            // Drop shadow under ledge
+            drawRoundRect(
+                color = Color(0x66000000),
+                topLeft = Offset(tl.x + 4f, tl.y + 8f),
+                size = Size(pw, ph),
+                cornerRadius = CornerRadius(10f, 10f)
+            )
+            // Stone base body
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFF7D6E59), Color(0xFF4A3D2E), Color(0xFF2B2219)),
+                    startY = tl.y,
+                    endY = tl.y + ph
+                ),
+                topLeft = Offset(tl.x, tl.y),
+                size = Size(pw, ph),
+                cornerRadius = CornerRadius(8f, 8f)
+            )
+            // Lush sunlit grass turf top cap
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFF8EDB39), Color(0xFF4E9A1F)),
+                    startY = tl.y - 3f,
+                    endY = tl.y + ph * 0.42f
+                ),
+                topLeft = Offset(tl.x - 2f, tl.y - 2f),
+                size = Size(pw + 4f, ph * 0.42f),
+                cornerRadius = CornerRadius(7f, 7f)
+            )
+        }
+
+        // 4. Metallic Danger Spike Traps
+        for (sp in level.spikes) {
+            if (sp.x + sp.width < minVisX || sp.x > maxVisX) continue
+            val l = worldToScreen(sp.x, 0f)
+            val r = worldToScreen(sp.x + sp.width, 0f)
+            val count = 4
+            val sw = (r.x - l.x) / count
+            val sh = ppm * 0.44f
+            for (i in 0 until count) {
+                val bx = l.x + i * sw
+                val spikePath = Path().apply {
+                    moveTo(bx, l.y)
+                    lineTo(bx + sw * 0.5f, l.y - sh)
+                    lineTo(bx + sw, l.y)
+                    close()
+                }
+                drawPath(
+                    path = spikePath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFFF5F7FA), Color(0xFF8D99AE), Color(0xFF3A3F47)),
+                        startY = l.y - sh,
+                        endY = l.y
+                    )
+                )
+            }
+        }
+
+        // 5. Majestic Glowing Finish Gate at destination!
+        val gateX = level.lengthX
+        if (gateX in (minVisX - 3f)..(maxVisX + 3f)) {
+            drawFinishGate(gateX, ::worldToScreen, ppm, engine.worldTime, unlocked = !level.isBossLevel || engine.hudState.value.bossDefeated)
+        }
+
+        // 6. Hill Climb Racing Gold Coins & Healing Motichoor Laddoos (1 Laddoo = +10 HP)!
+        for (c in engine.collectibles) {
+            if (c.collected && c.collectAnim >= 1f) continue
+            if (c.x < minVisX - 1f || c.x > maxVisX + 1f) continue
+            val bob = sin(engine.worldTime * 4.4f + c.bobPhase) * 0.11f
+            val lift = if (c.collected) c.collectAnim * 0.9f else 0f
+            val alpha = if (c.collected) (1f - c.collectAnim).coerceIn(0f, 1f) else 1f
+            val pos = worldToScreen(c.x, c.y + bob + lift)
+            when (c.kind) {
+                CollectibleKind.COIN -> drawSpinningCoin(pos, ppm * 0.25f, engine.worldTime * 3.8f + c.bobPhase, alpha)
+                CollectibleKind.LADDOO -> drawMotichoorLaddoo(pos, ppm * 0.29f, engine.worldTime + c.bobPhase, alpha)
+            }
+        }
+
+        // 7. Ambient breeze leaves
+        for (p in engine.ambientLeaves) {
+            val sp = worldToScreen(p.x, p.y)
+            drawCircle(color = Color(p.colorHex).copy(alpha = 0.42f), radius = (p.size * ppm * 0.65f).coerceAtLeast(2f), center = sp)
+        }
+
+        // 8. Enemies (6 ft Daanavs & Level 5 First Boss KIRMADA!) — draw KO'd ones underneath living ones
+        val daanavStance = sprites[R.drawable.sprite_daanav_stance]
+        val daanavAttack = sprites[R.drawable.sprite_daanav_attack]
+        val kirmadaStance = sprites[R.drawable.sprite_kirmada_stance]
+        val kirmadaAttack = sprites[R.drawable.sprite_kirmada_attack]
+        for (e in engine.enemies.sortedByDescending { it.isKoDown }) {
+            if (e.x < minVisX - 4f || e.x > maxVisX + 4f) continue
+            val isAtk = e.move.isAttack && !e.isKoDown
+            val bmp = if (e.isBoss) {
+                (if (isAtk) kirmadaAttack else kirmadaStance)
+            } else {
+                (if (isAtk) daanavAttack else daanavStance)
+            } ?: continue
+            drawEnemyFighter(e, bmp, engine.worldTime, ::worldToScreen, ppm)
+        }
+
+        // 9. Active Player Hero (4 ft Bheem / Chutki / 5 ft Kaliya / 6 ft Soldier / 3 ft Dholu & Bholu, Raju, Jaggu!)
+        val hero = engine.selectedHero
+        val heroRes = when {
+            engine.pIsKoDown -> hero.stanceSpriteRes
+            engine.pMove == MoveId.KICK_1 || engine.pMove == MoveId.KICK_2 ||
+                engine.pMove == MoveId.SWEEP || engine.pMove == MoveId.FLYING_KICK -> hero.kickSpriteRes
+            engine.pMove.isAttack -> hero.punchSpriteRes
+            else -> hero.stanceSpriteRes
+        }
+        sprites[heroRes]?.let { hBmp ->
+            drawBheem(engine, hBmp, heroRes == hero.stanceSpriteRes, ::worldToScreen, ppm)
+        }
+
+        // 9.5. Kirmada blazing YELLOW Laser Beams shooting straight from his skull axe!
+        for (beam in engine.laserBeams) {
+            val ratio = (beam.life / beam.maxLife).coerceIn(0f, 1f)
+            val startPt = worldToScreen(beam.originX, beam.originY)
+            val endPt = worldToScreen(beam.endX, beam.endY)
+            val pulse = 0.85f + 0.15f * sin(engine.worldTime * 68f)
+            // Blazing yellow muzzle charge orb at the skull axe tip
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFFFFF), Color(0xFFFFEA00), Color(0x00FF9800)),
+                    center = startPt,
+                    radius = (ppm * 0.62f * ratio * pulse).coerceAtLeast(10f)
+                ),
+                radius = (ppm * 0.62f * ratio * pulse).coerceAtLeast(10f),
+                center = startPt
+            )
+            // Outer amber-yellow glow beam
+            drawLine(
+                color = Color(0x99FFB300).copy(alpha = ratio * 0.88f),
+                start = startPt, end = endPt,
+                strokeWidth = (36f * ratio * pulse).coerceAtLeast(8f),
+                cap = StrokeCap.Round
+            )
+            // Mid electric yellow laser plasma
+            drawLine(
+                color = Color(0xFFFFEA00).copy(alpha = ratio),
+                start = startPt, end = endPt,
+                strokeWidth = (18f * ratio * pulse).coerceAtLeast(4f),
+                cap = StrokeCap.Round
+            )
+            // Incandescent white-hot inner laser core
+            drawLine(
+                color = Color.White.copy(alpha = ratio),
+                start = startPt, end = endPt,
+                strokeWidth = (7f * ratio).coerceAtLeast(2f),
+                cap = StrokeCap.Round
+            )
+            // Crackling yellow energy sparks along the laser beam
+            val segs = 6
+            val zigPath = Path()
+            for (s in 0..segs) {
+                val frac = s / segs.toFloat()
+                val pxBeam = startPt.x + (endPt.x - startPt.x) * frac
+                val pyBeam = startPt.y + (endPt.y - startPt.y) * frac
+                val jitter = if (s == 0 || s == segs) 0f else sin(engine.worldTime * 90f + s * 2.1f) * 14f * ratio
+                if (s == 0) zigPath.moveTo(pxBeam, pyBeam + jitter) else zigPath.lineTo(pxBeam, pyBeam + jitter)
+            }
+            drawPath(
+                path = zigPath,
+                color = Color(0xFFFFFF9D).copy(alpha = ratio * 0.82f),
+                style = Stroke(width = 3.2f)
+            )
+        }
+
+        // 10. Shockwaves & Sparks/Dust
+        for (sw in engine.shockwaves) {
+            val progress = (sw.life / sw.maxLife).coerceIn(0f, 1f)
+            val radius = (sw.maxRadius * progress * ppm).coerceAtLeast(4f)
+            drawCircle(
+                color = Color(sw.colorHex).copy(alpha = (1f - progress) * 0.88f),
+                radius = radius,
+                center = worldToScreen(sw.x, sw.y),
+                style = Stroke(width = 8f * (1f - progress) + 2f)
+            )
+        }
+        for (p in engine.particles) {
+            val sp = worldToScreen(p.x, p.y)
+            val ratio = (p.life / p.maxLife).coerceIn(0f, 1f)
+            when (p.kind) {
+                ParticleKind.SPARK -> {
+                    val tail = worldToScreen(p.x - p.vx * 0.03f, p.y - p.vy * 0.03f)
+                    drawLine(
+                        color = Color(p.colorHex).copy(alpha = ratio),
+                        start = tail, end = sp,
+                        strokeWidth = (p.size * ppm * 1.4f).coerceAtLeast(2f),
+                        cap = StrokeCap.Round
+                    )
+                }
+                ParticleKind.DUST -> {
+                    drawCircle(
+                        color = Color(0xFFE3D3B3).copy(alpha = ratio * 0.42f),
+                        radius = (p.size * ppm * (2.0f - ratio * 0.5f)).coerceAtLeast(4f),
+                        center = sp
+                    )
+                }
+                else -> Unit
+            }
+        }
+
+        // 11. Floating callouts (+1, +10 HP, -10, -15, BLOCK!, COUNTER!, K.O.!)
+        for (c in engine.callouts) {
+            val sp = worldToScreen(c.x, c.y)
+            val alpha = (c.life / c.maxLife).coerceIn(0f, 1f)
+            calloutPaint.textSize = (ppm * 0.30f * c.scale).coerceIn(22f, 50f)
+            calloutPaint.style = Paint.Style.STROKE
+            calloutPaint.strokeWidth = 6f
+            calloutPaint.strokeJoin = Paint.Join.ROUND
+            calloutPaint.color = android.graphics.Color.argb((alpha * 235).toInt(), 20, 8, 4)
+            drawContext.canvas.nativeCanvas.drawText(c.text, sp.x, sp.y, calloutPaint)
+            calloutPaint.style = Paint.Style.FILL
+            val rc = Color(c.colorHex)
+            calloutPaint.color = android.graphics.Color.argb(
+                (alpha * 255).toInt(),
+                (rc.red * 255).toInt(), (rc.green * 255).toInt(), (rc.blue * 255).toInt()
+            )
+            drawContext.canvas.nativeCanvas.drawText(c.text, sp.x, sp.y, calloutPaint)
+        }
+
+        // Flash overlay on K.O. / Shadow Burst / Level Clear
+        if (engine.screenFlashAlpha > 0.01f) {
+            drawRect(color = Color(0xFFFFF3DC).copy(alpha = engine.screenFlashAlpha * 0.5f), size = size)
+        }
+    }
+
+    private fun DrawScope.drawGroundSegment(
+        startX: Float,
+        endX: Float,
+        groundY: Float,
+        h: Float,
+        worldToScreen: (Float, Float) -> Offset,
+        minVisX: Float,
+        maxVisX: Float
+    ) {
+        if (endX < minVisX || startX > maxVisX) return
+        val sx = worldToScreen(startX, 0f).x
+        val ex = worldToScreen(endX, 0f).x
+        val gw = (ex - sx).coerceAtLeast(1f)
+        // Earthy cliff wall face below ground
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFF6B4F35), Color(0xFF3E2B1C), Color(0xFF1F150E)),
+                startY = groundY,
+                endY = h
+            ),
+            topLeft = Offset(sx, groundY),
+            size = Size(gw, h - groundY)
+        )
+        // Lush sunlit grassy cliff edge turf
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFF9BE640), Color(0xFF56A822), Color(0xFF2D6610)),
+                startY = groundY - 4f,
+                endY = groundY + 26f
+            ),
+            topLeft = Offset(sx, groundY - 4f),
+            size = Size(gw, 30f)
+        )
+    }
+
+    private fun DrawScope.drawSpinningCoin(
+        center: Offset,
+        radius: Float,
+        phase: Float,
+        alpha: Float
+    ) {
+        val flip = abs(cos(phase)).coerceAtLeast(0.18f)
+        val rx = radius * flip
+        val ry = radius
+        // Soft golden halo
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0x66FFE042).copy(alpha = 0.45f * alpha), Color.Transparent),
+                center = center,
+                radius = radius * 1.85f
+            ),
+            radius = radius * 1.85f,
+            center = center
+        )
+        // Outer metallic amber-gold rim matching mockup design
+        drawOval(
+            color = Color(0xFF944C00).copy(alpha = alpha),
+            topLeft = Offset(center.x - rx - 2f, center.y - ry - 1.2f),
+            size = Size((rx + 2f) * 2f, (ry + 1.2f) * 2f)
+        )
+        drawOval(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFFFFDE4A), Color(0xFFE08500), Color(0xFFA65400))
+            ),
+            topLeft = Offset(center.x - rx - 1.2f, center.y - ry - 1.2f),
+            size = Size((rx + 1.2f) * 2f, (ry + 1.2f) * 2f),
+            alpha = alpha
+        )
+        // Bright sunny yellow-gold inner coin face
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFFFA9C), Color(0xFFFFD000), Color(0xFFFF9500)),
+                center = Offset(center.x - rx * 0.25f, center.y - ry * 0.28f),
+                radius = radius * 1.2f
+            ),
+            topLeft = Offset(center.x - rx * 0.80f, center.y - ry * 0.80f),
+            size = Size(rx * 1.60f, ry * 1.60f),
+            alpha = alpha
+        )
+        // Inner embossed ring & bold '$' sign + gleaming 4-point star glint
+        if (flip > 0.30f) {
+            drawOval(
+                color = Color(0x99B85C00).copy(alpha = alpha),
+                topLeft = Offset(center.x - rx * 0.68f, center.y - ry * 0.68f),
+                size = Size(rx * 1.36f, ry * 1.36f),
+                style = Stroke(width = 1.8f)
+            )
+            // Glossy top-left highlight arc
+            drawArc(
+                color = Color(0xAAFFFFFF).copy(alpha = alpha),
+                startAngle = 200f,
+                sweepAngle = 72f,
+                useCenter = false,
+                topLeft = Offset(center.x - rx * 0.66f, center.y - ry * 0.66f),
+                size = Size(rx * 1.32f, ry * 1.32f),
+                style = Stroke(width = 2.0f, cap = StrokeCap.Round)
+            )
+            // Embossed '$' sign scaled horizontally with spin flip
+            val cCanvas = drawContext.canvas.nativeCanvas
+            cCanvas.save()
+            cCanvas.translate(center.x, center.y)
+            cCanvas.scale(flip.coerceIn(0.35f, 1f), 1f)
+            calloutPaint.textSize = (radius * 1.22f).coerceAtLeast(10f)
+            calloutPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            val fm = calloutPaint.fontMetrics
+            val base = -(fm.ascent + fm.descent) * 0.5f
+            calloutPaint.style = Paint.Style.FILL
+            calloutPaint.color = android.graphics.Color.argb((alpha * 225).toInt(), 150, 74, 0)
+            cCanvas.drawText("$", 0f, base + radius * 0.08f, calloutPaint)
+            calloutPaint.color = android.graphics.Color.argb((alpha * 255).toInt(), 255, 246, 138)
+            cCanvas.drawText("$", 0f, base, calloutPaint)
+            calloutPaint.style = Paint.Style.STROKE
+            calloutPaint.strokeWidth = 1.4f
+            calloutPaint.color = android.graphics.Color.argb((alpha * 195).toInt(), 172, 86, 0)
+            cCanvas.drawText("$", 0f, base, calloutPaint)
+            cCanvas.restore()
+            calloutPaint.typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+
+            // 4-point sparkling star glint on rim
+            val sx = center.x + rx * 0.58f
+            val sy = center.y + ry * 0.44f
+            val sr = radius * 0.34f * (0.75f + 0.25f * sin(phase * 2.5f))
+            val star = Path().apply {
+                moveTo(sx, sy - sr)
+                quadraticTo(sx + sr * 0.16f, sy - sr * 0.16f, sx + sr, sy)
+                quadraticTo(sx + sr * 0.16f, sy + sr * 0.16f, sx, sy + sr)
+                quadraticTo(sx - sr * 0.16f, sy + sr * 0.16f, sx - sr, sy)
+                quadraticTo(sx - sr * 0.16f, sy - sr * 0.16f, sx, sy - sr)
+                close()
+            }
+            drawPath(star, color = Color.White.copy(alpha = alpha))
+        }
+    }
+
+    private fun DrawScope.drawMotichoorLaddoo(
+        center: Offset,
+        radius: Float,
+        time: Float,
+        alpha: Float
+    ) {
+        val pulse = 0.9f + 0.14f * sin(time * 5.2f)
+        // Warm green-gold healing aura (signals +10 HP!)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0x777BFF9B).copy(alpha = 0.55f * alpha), Color(0x44FFB703), Color.Transparent),
+                center = center,
+                radius = radius * 2.1f * pulse
+            ),
+            radius = radius * 2.1f * pulse,
+            center = center
+        )
+        // Spherical orange-gold Motichoor Laddoo body
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFFCA3A), Color(0xFFFF7F11), Color(0xFFC44200)),
+                center = Offset(center.x - radius * 0.28f, center.y - radius * 0.28f),
+                radius = radius * 1.4f
+            ),
+            radius = radius,
+            center = center,
+            alpha = alpha
+        )
+        // Grainy boondi texture bumps for realistic Indian Laddoo look!
+        val dots = listOf(
+            Offset(-0.42f, -0.15f), Offset(0.18f, -0.45f), Offset(0.45f, -0.05f),
+            Offset(-0.22f, 0.38f), Offset(0.28f, 0.42f), Offset(0.02f, 0.08f),
+            Offset(-0.46f, 0.26f), Offset(0.40f, -0.35f)
+        )
+        for (d in dots) {
+            drawCircle(
+                color = Color(0xCCFFE082).copy(alpha = alpha * 0.72f),
+                radius = radius * 0.17f,
+                center = Offset(center.x + d.x * radius, center.y + d.y * radius)
+            )
+        }
+        // Tiny green pistachio fleck + bright glossy sheen
+        drawCircle(
+            color = Color(0xFF3E9C35).copy(alpha = alpha),
+            radius = radius * 0.13f,
+            center = Offset(center.x + radius * 0.14f, center.y - radius * 0.38f)
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.72f * alpha),
+            radius = radius * 0.2f,
+            center = Offset(center.x - radius * 0.34f, center.y - radius * 0.36f)
+        )
+    }
+
+    private fun DrawScope.drawFinishGate(
+        gateX: Float,
+        worldToScreen: (Float, Float) -> Offset,
+        ppm: Float,
+        t: Float,
+        unlocked: Boolean
+    ) {
+        val base = worldToScreen(gateX, 0f)
+        val gateW = ppm * 1.9f
+        val gateH = ppm * 3.1f
+        val portalCol = if (unlocked) Color(0xFFFFD84D) else Color(0xFFFF5E42)
+        val pulse = 0.75f + 0.25f * sin(t * 4.5f)
+        // Radiant beam inside archway
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color.Transparent, portalCol.copy(alpha = 0.52f * pulse), portalCol.copy(alpha = 0.28f))
+            ),
+            topLeft = Offset(base.x - gateW * 0.38f, base.y - gateH * 0.92f),
+            size = Size(gateW * 0.76f, gateH * 0.92f)
+        )
+        // Golden temple pillars
+        for (side in listOf(-1f, 1f)) {
+            val px = base.x + side * gateW * 0.44f - 10f
+            drawRoundRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(Color(0xFF6B3E16), Color(0xFFD69A28), Color(0xFF4F2B0D)),
+                    startX = px, endX = px + 20f
+                ),
+                topLeft = Offset(px, base.y - gateH),
+                size = Size(20f, gateH),
+                cornerRadius = CornerRadius(6f, 6f)
+            )
+        }
+        // Ornate curved temple top lintel
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFFFFF2A8), Color(0xFFE09119), Color(0xFF6B3E16)),
+                startY = base.y - gateH - 22f, endY = base.y - gateH + 10f
+            ),
+            topLeft = Offset(base.x - gateW * 0.6f, base.y - gateH - 20f),
+            size = Size(gateW * 1.2f, 28f),
+            cornerRadius = CornerRadius(10f, 10f)
+        )
+    }
+
+    private data class CharacterMotionPose(
+        val rotDeg: Float = 0f,
+        val scaleX: Float = 1f,
+        val scaleY: Float = 1f,
+        val offX: Float = 0f,
+        val offY: Float = 0f,
+        val fallT: Float = 0f,
+        val showGhosts: Boolean = false,
+        val ghostCount: Int = 1,
+        val showDust: Boolean = false
+    )
+
+    private fun computeCharacterMotion(
+        move: MoveId,
+        moveTime: Float,
+        moveDuration: Float,
+        facing: Float,
+        vy: Float,
+        isRunning: Boolean,
+        stridePhase: Float,
+        bodyScale: Float,
+        blockImpactTimer: Float,
+        landSquashTimer: Float,
+        isKoDown: Boolean,
+        koFallProgress: Float,
+        koHasBounced: Boolean,
+        ppm: Float,
+        worldTime: Float
+    ): CharacterMotionPose {
+        var rotDeg = 0f
+        var scaleX = 1f
+        var scaleY = 1f
+        var offX = 0f
+        var offY = 0f
+        var fallT = 0f
+        var showGhosts = false
+        var ghostCount = 1
+        var showDust = false
+
+        val isKick = move == MoveId.KICK_1 || move == MoveId.KICK_2 || move == MoveId.SWEEP || move == MoveId.FLYING_KICK
+
+        when {
+            isKoDown -> {
+                val p = koFallProgress.coerceIn(0f, 1f)
+                val eased = 1f - (1f - p) * (1f - p) * (1f - p)
+                val wob = if (koHasBounced) {
+                    sin((p - 0.55f).coerceAtLeast(0f) * 14f * PI).toFloat() * 7f * exp(-(p - 0.55f).coerceAtLeast(0f) * 6f)
+                } else 0f
+                rotDeg = -facing * (18f + 72f * eased + wob).coerceIn(0f, 98f)
+                fallT = eased
+            }
+            move == MoveId.WALK_FWD -> {
+                val cycle = sin(stridePhase)
+                val step = abs(cycle)
+                if (isRunning) {
+                    rotDeg = facing * (11.5f + cycle * 2.8f)
+                    offY = -step * 0.145f * ppm * bodyScale
+                    scaleY = 0.96f + step * 0.08f
+                    scaleX = 1.03f - step * 0.04f
+                    showDust = step < 0.2f
+                } else {
+                    rotDeg = facing * (5.5f + cycle * 1.6f)
+                    offY = -step * 0.08f * ppm * bodyScale
+                    scaleY = 0.98f + step * 0.04f
+                }
+            }
+            move == MoveId.CROUCH -> {
+                scaleY = 0.66f
+                scaleX = 1.18f
+                rotDeg = facing * 8f
+            }
+            move == MoveId.BLOCK -> {
+                val r = (blockImpactTimer / 0.28f).coerceIn(0f, 1f)
+                val vib = if (r > 0f) sin(worldTime * 75f) * 0.03f * ppm * r else 0f
+                rotDeg = -facing * (9.5f + 7f * r)
+                offX = -facing * 0.09f * ppm * r + vib
+                scaleY = 0.91f + 0.04f * r
+                scaleX = 1.05f - 0.04f * r
+            }
+            move == MoveId.FLIP_FWD -> {
+                rotDeg = facing * ((moveTime / 0.48f).coerceIn(0f, 1f) * 360f)
+                scaleY = 0.86f
+                scaleX = 0.94f
+                showGhosts = true
+                ghostCount = 2
+            }
+            move == MoveId.ROLL_FWD -> {
+                rotDeg = facing * ((moveTime / 0.34f).coerceIn(0f, 1f) * 360f)
+                scaleY = 0.72f
+                scaleX = 0.96f
+                showGhosts = true
+                ghostCount = 2
+            }
+            move == MoveId.JUMP -> {
+                val rising = vy > 0.5f
+                rotDeg = facing * (vy * -1.8f).coerceIn(-16f, 16f)
+                scaleY = if (rising) 1.11f else 0.96f
+                scaleX = if (rising) 0.92f else 1.05f
+            }
+            move == MoveId.HIT_STUN_HIGH -> {
+                val jolt = sin(worldTime * 68f) * 0.03f * ppm
+                rotDeg = -facing * 19f
+                offX = -facing * 0.13f * ppm + jolt
+                scaleX = 0.94f
+            }
+            move == MoveId.VICTORY -> {
+                val b = abs(sin(worldTime * 5f))
+                offY = -b * 0.12f * ppm * bodyScale
+                scaleY = 1.03f + b * 0.05f
+            }
+            move.isAttack -> {
+                val p = (moveTime / moveDuration.coerceAtLeast(0.08f)).coerceIn(0f, 1f)
+                if (p < 0.22f) {
+                    val wp = p / 0.22f
+                    offX = -facing * 0.11f * ppm * wp
+                    rotDeg = -facing * 8f * wp
+                    scaleX = 1f - 0.06f * wp
+                    scaleY = 1f - 0.05f * wp
+                } else {
+                    val burst = (1f - ((p - 0.22f) / 0.78f)).coerceIn(0f, 1f)
+                    offX = facing * 0.26f * ppm * bodyScale * burst
+                    scaleX = 1.09f
+                    scaleY = if (move == MoveId.SWEEP) 0.74f else 0.96f
+                    rotDeg = when (move) {
+                        MoveId.UPPERCUT -> -facing * 14f * burst
+                        MoveId.SWEEP -> facing * 15f
+                        MoveId.FLYING_KICK -> facing * 19f
+                        else -> if (isKick) -facing * 11f * burst else facing * 9f * burst
+                    }
+                    if (isKick && move != MoveId.SWEEP) offY = -0.14f * ppm * bodyScale * burst
+                    if (move == MoveId.UPPERCUT) offY = -0.17f * ppm * bodyScale * burst
+                    showGhosts = true
+                    ghostCount = if (move == MoveId.SHADOW_DASH) 3 else 1
+                }
+            }
+            else -> {
+                val br = sin(worldTime * 4f)
+                scaleY = 1f + br * 0.025f
+                scaleX = 1f - br * 0.012f
+            }
+        }
+
+        if (landSquashTimer > 0f && !isKoDown) {
+            val sq = (landSquashTimer / 0.16f).coerceIn(0f, 1f)
+            scaleY *= 1f - 0.15f * sq
+            scaleX *= 1f + 0.12f * sq
+        }
+
+        return CharacterMotionPose(rotDeg, scaleX, scaleY, offX, offY, fallT, showGhosts, ghostCount, showDust)
+    }
+
+    private fun DrawScope.drawBheem(
+        engine: AdventureEngine,
+        bmp: ImageBitmap,
+        isStance: Boolean,
+        worldToScreen: (Float, Float) -> Offset,
+        ppm: Float
+    ) {
+        val hero = engine.selectedHero
+        val bodyScale = hero.bodyScale
+        val baseH = (2.15f * ppm * bodyScale).coerceAtLeast(36f)
+        val drawH = if (isStance) baseH / hero.stanceBodyFraction.coerceIn(0.55f, 1.2f) else baseH
+        val aspect = bmp.width.toFloat() / bmp.height.toFloat().coerceAtLeast(1f)
+        val drawW = drawH * aspect
+        val foot = worldToScreen(engine.px, engine.py)
+        val groundFoot = worldToScreen(engine.px, 0f)
+
+        // Contact shadow
+        val shScale = (1f - engine.py * 0.2f).coerceIn(0.28f, 1f)
+        val sw = (if (engine.pIsKoDown) 2.2f else 1.45f) * ppm * shScale * bodyScale
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xAA0C0A06), Color.Transparent),
+                center = Offset(foot.x, groundFoot.y),
+                radius = sw * 0.5f
+            ),
+            topLeft = Offset(foot.x - sw * 0.5f, groundFoot.y - 8f),
+            size = Size(sw, 16f)
+        )
+
+        val motion = computeCharacterMotion(
+            move = engine.pMove,
+            moveTime = engine.pMoveTime,
+            moveDuration = engine.pMoveDuration,
+            facing = engine.pFacing,
+            vy = engine.pvy,
+            isRunning = engine.pMove == MoveId.WALK_FWD,
+            stridePhase = engine.worldTime * 14.5f,
+            bodyScale = bodyScale,
+            blockImpactTimer = engine.pBlockImpactTimer,
+            landSquashTimer = engine.pLandSquashTimer,
+            isKoDown = engine.pIsKoDown,
+            koFallProgress = engine.pKoFallProgress,
+            koHasBounced = engine.pKoHasBounced,
+            ppm = ppm,
+            worldTime = engine.worldTime
+        )
+        val isKick = engine.pMove == MoveId.KICK_1 || engine.pMove == MoveId.SWEEP || engine.pMove == MoveId.FLYING_KICK
+        val showAtkFx = engine.pMove.isAttack && engine.pMoveTime >= engine.pMoveDuration * 0.16f && engine.pMoveTime <= engine.pMoveDuration * 0.72f
+
+        val flip = if (hero.spriteFacesRight) {
+            if (engine.pFacing >= 0f) 1f else -1f
+        } else {
+            if (engine.pFacing >= 0f) -1f else 1f
+        }
+        val pivot = Offset(foot.x + motion.offX, foot.y + motion.offY)
+        val drawTopY = (pivot.y - drawH * 0.5f) + ((pivot.y - baseH * 0.15f) - (pivot.y - drawH * 0.5f)) * motion.fallT
+
+        // Golden Laddoo Heal Glow!
+        if (engine.pHealGlowTimer > 0f) {
+            val hpAlpha = (engine.pHealGlowTimer / 0.75f).coerceIn(0f, 1f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x887BFF9B).copy(alpha = hpAlpha * 0.75f), Color.Transparent),
+                    center = Offset(pivot.x, drawTopY),
+                    radius = baseH * 0.72f
+                ),
+                radius = baseH * 0.72f,
+                center = Offset(pivot.x, drawTopY)
+            )
+        }
+
+        // Block Counter Ready pulsing gold ring
+        if (engine.pBlockCounterTimer > 0f && !engine.pIsKoDown) {
+            val cp = (engine.pBlockCounterTimer / 0.72f).coerceIn(0f, 1f)
+            drawCircle(
+                color = Color(0xFFFFE066).copy(alpha = cp * 0.8f),
+                radius = baseH * 0.5f,
+                center = Offset(pivot.x, drawTopY),
+                style = Stroke(width = 4.5f)
+            )
+        }
+
+        val isSpin = engine.pMove == MoveId.FLIP_FWD || engine.pMove == MoveId.ROLL_FWD
+        val rotPivot = if (isSpin) Offset.Zero else Offset(0f, drawH * 0.5f * (1f - motion.fallT))
+
+        // Speed afterimages behind dash, double-jump flip & explosive strikes!
+        if (motion.showGhosts && !engine.pIsKoDown) {
+            for (g in 1..motion.ghostCount) {
+                withTransform({
+                    translate(left = pivot.x - engine.pFacing * g * 0.24f * ppm * bodyScale, top = drawTopY)
+                    rotate(degrees = motion.rotDeg, pivot = rotPivot)
+                    scale(scaleX = flip * motion.scaleX, scaleY = motion.scaleY, pivot = Offset(0f, drawH * 0.5f))
+                }) {
+                    drawImage(
+                        image = bmp,
+                        dstOffset = IntOffset((-drawW * 0.5f).roundToInt(), (-drawH * 0.5f).roundToInt()),
+                        dstSize = IntSize(drawW.roundToInt(), drawH.roundToInt()),
+                        alpha = (if (engine.pMove == MoveId.SHADOW_DASH) 0.36f else 0.24f) / g
+                    )
+                }
+            }
+        }
+
+        val colorFilter: ColorFilter? = when {
+            engine.pFlashTimer > 0f -> ColorFilter.tint(Color(0x99FFE6CC), BlendMode.SrcAtop)
+            engine.pIsKoDown -> ColorFilter.tint(Color(0x36140E0C), BlendMode.SrcAtop)
+            else -> null
+        }
+
+        val useHeroLegs = !engine.pIsKoDown && (engine.pMove == MoveId.WALK_FWD || engine.pMove == MoveId.JUMP)
+        withTransform({
+            translate(left = pivot.x, top = drawTopY)
+            rotate(degrees = motion.rotDeg, pivot = rotPivot)
+            scale(scaleX = flip * motion.scaleX, scaleY = motion.scaleY, pivot = Offset(0f, drawH * 0.5f))
+        }) {
+            if (useHeroLegs) {
+                drawArticulatedLegsSprite(
+                    bmp = bmp,
+                    rig = SpriteRigCatalog.forSpriteRes(hero.stanceSpriteRes),
+                    drawW = drawW,
+                    drawH = drawH,
+                    stridePhase = engine.worldTime * 14.5f,
+                    strideIntensity = 1.0f,
+                    isJumping = engine.pMove == MoveId.JUMP,
+                    jumpVy = engine.pvy,
+                    facesRightNaturally = hero.spriteFacesRight,
+                    colorFilter = colorFilter
+                )
+            } else {
+                drawImage(
+                    image = bmp,
+                    dstOffset = IntOffset((-drawW * 0.5f).roundToInt(), (-drawH * 0.5f).roundToInt()),
+                    dstSize = IntSize(drawW.roundToInt(), drawH.roundToInt()),
+                    colorFilter = colorFilter
+                )
+            }
+        }
+
+        // Subtle running dust puff
+        if (motion.showDust) {
+            drawCircle(
+                color = Color(0x66E3D3B3),
+                radius = 0.14f * ppm * bodyScale,
+                center = Offset(foot.x - engine.pFacing * 0.24f * ppm, foot.y - 4f)
+            )
+        }
+
+        // Punch/Kick slash arc
+        if (showAtkFx) {
+            val arcCol = if (isKick) Color(0xFFFF8822) else Color(0xFFFFD84D)
+            val arcR = baseH * 0.48f
+            val arcCx = pivot.x + engine.pFacing * baseH * 0.28f
+            val arcCy = pivot.y - baseH * 0.52f
+            drawArc(
+                color = arcCol.copy(alpha = 0.84f),
+                startAngle = if (engine.pFacing > 0f) -60f else 120f,
+                sweepAngle = 120f,
+                useCenter = false,
+                topLeft = Offset(arcCx - arcR, arcCy - arcR),
+                size = Size(arcR * 2f, arcR * 2f),
+                style = Stroke(width = 11f, cap = StrokeCap.Round)
+            )
+        }
+
+        // Curved energy Block Shield!
+        if (engine.pMove == MoveId.BLOCK || engine.pBlockImpactTimer > 0f) {
+            drawBlockShield(pivot, engine.pFacing, baseH, engine.pBlockImpactTimer)
+        }
+    }
+
+    private fun DrawScope.drawBlockShield(pivot: Offset, facing: Float, baseH: Float, impactTimer: Float) {
+        val impact = (impactTimer / 0.28f).coerceIn(0f, 1f)
+        val shR = baseH * (0.50f + impact * 0.14f)
+        val shCx = pivot.x + facing * baseH * 0.22f
+        val shCy = pivot.y - baseH * 0.50f
+        val sAng = if (facing > 0f) -68f else 112f
+        drawArc(
+            color = (if (impact > 0.1f) Color(0xFFFFF5B3) else Color(0xFF8BE9FD)).copy(alpha = 0.52f + impact * 0.42f),
+            startAngle = sAng, sweepAngle = 136f, useCenter = false,
+            topLeft = Offset(shCx - shR, shCy - shR), size = Size(shR * 2f, shR * 2f),
+            style = Stroke(width = 9f + impact * 9f, cap = StrokeCap.Round)
+        )
+        drawArc(
+            color = Color.White.copy(alpha = 0.85f),
+            startAngle = sAng + 8f, sweepAngle = 120f, useCenter = false,
+            topLeft = Offset(shCx - shR, shCy - shR), size = Size(shR * 2f, shR * 2f),
+            style = Stroke(width = 3.2f, cap = StrokeCap.Round)
+        )
+    }
+
+    private fun DrawScope.drawEnemyFighter(
+        e: AdventureEnemy,
+        bmp: ImageBitmap,
+        t: Float,
+        worldToScreen: (Float, Float) -> Offset,
+        ppm: Float
+    ) {
+        val baseH = (2.15f * ppm * e.bodyScale).coerceAtLeast(46f)
+        val isStance = !e.move.isAttack || e.isKoDown
+        val drawH = if (isStance) baseH / e.stanceBodyFraction.coerceIn(0.6f, 1.1f) else baseH
+        val aspect = bmp.width.toFloat() / bmp.height.toFloat().coerceAtLeast(1f)
+        val drawW = drawH * aspect
+        val foot = worldToScreen(e.x, e.y)
+        val groundFoot = worldToScreen(e.x, 0f)
+
+        // Contact shadow follows jump height
+        val shScale = (1f - e.y * 0.18f).coerceIn(0.28f, 1f)
+        val sw = (if (e.isKoDown) 2.25f else 1.45f) * ppm * e.bodyScale * shScale
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xAA0C0A06), Color.Transparent),
+                center = Offset(foot.x, groundFoot.y), radius = sw * 0.5f
+            ),
+            topLeft = Offset(foot.x - sw * 0.5f, groundFoot.y - 8f),
+            size = Size(sw, 16f)
+        )
+
+        val motion = computeCharacterMotion(
+            move = e.move,
+            moveTime = e.moveTime,
+            moveDuration = 0.66f,
+            facing = e.facing,
+            vy = e.vy,
+            isRunning = e.isRunning,
+            stridePhase = e.stridePhase + e.id,
+            bodyScale = e.bodyScale,
+            blockImpactTimer = e.blockImpactTimer,
+            landSquashTimer = e.landSquashTimer,
+            isKoDown = e.isKoDown,
+            koFallProgress = e.koFallProgress,
+            koHasBounced = e.koHasBounced,
+            ppm = ppm,
+            worldTime = t + e.id
+        )
+
+        // Golden-yellow skull-axe energy aura for First Boss Kirmada!
+        val pivot = Offset(foot.x + motion.offX, foot.y + motion.offY)
+        val drawTopY = (pivot.y - drawH * 0.5f) + ((pivot.y - baseH * 0.15f) - (pivot.y - drawH * 0.5f)) * motion.fallT
+        if (e.isBoss && !e.isKoDown) {
+            val pulse = 0.85f + 0.15f * sin(t * 7f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x55FFEA00), Color(0x28FF5E00), Color.Transparent),
+                    center = Offset(pivot.x, drawTopY),
+                    radius = baseH * 0.72f * pulse
+                ),
+                radius = baseH * 0.72f * pulse,
+                center = Offset(pivot.x, drawTopY)
+            )
+        }
+
+        // Kirmada & Daanav sprites naturally face LEFT (-1), so flip horizontally when facing RIGHT (+1)
+        val flip = if (e.facing >= 0f) -1f else 1f
+        val isSpin = e.move == MoveId.FLIP_FWD || e.move == MoveId.ROLL_FWD
+        val rotPivot = if (isSpin) Offset.Zero else Offset(0f, drawH * 0.5f * (1f - motion.fallT))
+
+        // Speed ghosts for Boss dashes, leaps & enemy swings!
+        if (motion.showGhosts && !e.isKoDown) {
+            for (g in 1..motion.ghostCount) {
+                withTransform({
+                    translate(left = pivot.x - e.facing * g * 0.24f * ppm * e.bodyScale, top = drawTopY)
+                    rotate(degrees = motion.rotDeg, pivot = rotPivot)
+                    scale(scaleX = flip * motion.scaleX, scaleY = motion.scaleY, pivot = Offset(0f, drawH * 0.5f))
+                }) {
+                    drawImage(
+                        image = bmp,
+                        dstOffset = IntOffset((-drawW * 0.5f).roundToInt(), (-drawH * 0.5f).roundToInt()),
+                        dstSize = IntSize(drawW.roundToInt(), drawH.roundToInt()),
+                        alpha = 0.22f / g
+                    )
+                }
+            }
+        }
+
+        val colorFilter: ColorFilter? = when {
+            e.flashTimer > 0f -> ColorFilter.tint(Color(0x99FFE6CC), BlendMode.SrcAtop)
+            e.isKoDown -> ColorFilter.tint(Color(0x36140E0C), BlendMode.SrcAtop)
+            else -> null
+        }
+
+        val useEnemyLegs = !e.isKoDown && (e.move == MoveId.WALK_FWD || e.move == MoveId.JUMP)
+        withTransform({
+            translate(left = pivot.x, top = drawTopY)
+            rotate(degrees = motion.rotDeg, pivot = rotPivot)
+            scale(scaleX = flip * motion.scaleX, scaleY = motion.scaleY, pivot = Offset(0f, drawH * 0.5f))
+        }) {
+            if (useEnemyLegs) {
+                drawArticulatedLegsSprite(
+                    bmp = bmp,
+                    rig = if (e.isBoss) SpriteRigCatalog.KIRMADA else SpriteRigCatalog.DAANAV,
+                    drawW = drawW,
+                    drawH = drawH,
+                    stridePhase = e.stridePhase + e.id,
+                    strideIntensity = if (e.isRunning) 1.0f else 0.72f,
+                    isJumping = e.move == MoveId.JUMP,
+                    jumpVy = e.vy,
+                    facesRightNaturally = false,
+                    colorFilter = colorFilter
+                )
+            } else {
+                drawImage(
+                    image = bmp,
+                    dstOffset = IntOffset((-drawW * 0.5f).roundToInt(), (-drawH * 0.5f).roundToInt()),
+                    dstSize = IntSize(drawW.roundToInt(), drawH.roundToInt()),
+                    colorFilter = colorFilter
+                )
+            }
+        }
+
+        // Running dust puff under chasing Daanavs / Boss
+        if (motion.showDust) {
+            drawCircle(
+                color = Color(0x55E3D3B3),
+                radius = 0.14f * ppm * e.bodyScale,
+                center = Offset(foot.x - e.facing * 0.22f * ppm, foot.y - 4f)
+            )
+        }
+
+        // Curved enemy Block Shield when Daanav or Boss braces to guard!
+        if ((e.move == MoveId.BLOCK || e.blockImpactTimer > 0f) && !e.isKoDown) {
+            drawBlockShield(pivot, e.facing, baseH, e.blockImpactTimer)
+        }
+
+        // Floating compact HP bar above living Daanavs (not bosses — bosses use top HUD bar!)
+        if (!e.isKoDown && !e.isBoss && e.hp < e.maxHp) {
+            val bw = ppm * 1.15f
+            val bh = 9f
+            val bx = pivot.x - bw * 0.5f
+            val by = foot.y - baseH - 16f
+            drawRoundRect(color = Color(0xCC180A06), topLeft = Offset(bx - 2f, by - 2f), size = Size(bw + 4f, bh + 4f), cornerRadius = CornerRadius(4f, 4f))
+            drawRoundRect(color = Color(0xFFFFD800), topLeft = Offset(bx, by), size = Size(bw * (e.hp / e.maxHp).coerceIn(0f, 1f), bh), cornerRadius = CornerRadius(3f, 3f))
+        }
+
+        // Yellow skull-axe laser charge orb on Kirmada wind-up OR polearm slash arc on Daanav!
+        if (e.move.isAttack && !e.isKoDown) {
+            if (e.isBoss && e.moveTime in 0.04f..0.28f) {
+                val cp = (e.moveTime / 0.22f).coerceIn(0f, 1f)
+                val tipX = pivot.x + e.facing * baseH * 0.85f
+                val tipY = pivot.y - baseH * 0.777f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.White, Color(0xFFFFEA00), Color(0x00FFAA00)),
+                        center = Offset(tipX, tipY),
+                        radius = baseH * (0.16f + 0.28f * cp)
+                    ),
+                    radius = baseH * (0.16f + 0.28f * cp),
+                    center = Offset(tipX, tipY)
+                )
+            } else if (!e.isBoss && e.moveTime in 0.18f..0.50f) {
+                val alpha = (1f - (e.moveTime - 0.18f) / 0.32f).coerceIn(0.15f, 1f)
+                drawArc(
+                    color = Color(0xEEFFF5D1).copy(alpha = alpha),
+                    startAngle = if (e.facing > 0f) -65f else 115f,
+                    sweepAngle = 125f,
+                    useCenter = false,
+                    topLeft = Offset(pivot.x - baseH * 0.55f, pivot.y - baseH * 0.96f),
+                    size = Size(baseH * 1.1f, baseH * 0.9f),
+                    style = Stroke(width = 11f * alpha, cap = StrokeCap.Round)
+                )
+            }
+        }
+    }
+}

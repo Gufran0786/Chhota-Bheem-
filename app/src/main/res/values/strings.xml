@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">Shadow Blade</string>
+    <string name="title_shadow_blade">SHADOW BLADE</string>
+    <string name="subtitle_dojo">3D ARCADE SHOWDOWN</string>
+    <string name="action_fight">FIGHT</string>
+    <string name="action_resume">RESUME</string>
+    <string name="action_restart">REMATCH</string>
+    <string name="action_next_opponent">NEXT DUEL</string>
+    <string name="action_dojo">DOJO</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_sound_on">Mute audio</string>
+    <string name="action_sound_off">Unmute audio</string>
+    <string name="label_hero">HERO</string>
+    <string name="desc_hero_portrait">Character portrait</string>
+    <string name="label_weapon">WEAPON</string>
+    <string name="label_arena">ARENA</string>
+    <string name="label_opponent">VILLAIN</string>
+    <string name="label_difficulty">DIFFICULTY</string>
+    <string name="label_paused">PAUSED</string>
+    <string name="label_victory">VICTORY</string>
+    <string name="label_defeat">DEFEATED</string>
+    <string name="label_draw">DRAW</string>
+    <string name="label_stats_combo">MAX COMBO</string>
+    <string name="label_stats_heads">HEAD HITS</string>
+    <string name="label_stats_wins">DOJO WINS</string>
+    <string name="label_control_punch">Strike attack</string>
+    <string name="label_control_kick">Kick attack</string>
+    <string name="label_control_dodge">Dodge roll</string>
+    <string name="label_control_block">Hold block</string>
+    <string name="label_control_shadow">Shadow burst</string>
+    <string name="label_joystick">Movement joystick</string>
+    <string name="desc_arena_bg">Fighting arena background</string>
+    <string name="desc_weapon_icon">Selected weapon</string>
+    <string name="desc_settings_haptics">Toggle vibration feedback</string>
+    <string name="label_hint_controls">HOLD BLOCK TO GUARD  •  PUNCH TO COUNTER  •  DOWN FOR CROUCH/SWEEP</string>
+</resources>

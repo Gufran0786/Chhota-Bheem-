@@ -1,0 +1,324 @@
+package com.example.game.render
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.example.R
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/**
+ * Defines waist/hip and leg split coordinates (normalized 0..1 of bitmap dimensions)
+ * so any 3D CGI character stance sprite can animate realistic alternating leg strides
+ * (running, walking, and action jump tuck) without breaking apart torso or weapons.
+ */
+data class SpriteLegRig(
+    val hipYFraction: Float,
+    val legSplitXFraction: Float,
+    val upperKeepLeftXFraction: Float = 0f,
+    val strideDeg: Float = 22f,
+    val liftFraction: Float = 0.085f,
+    val upperOverlapY: Float = 0.06f,
+    val legOverlapX: Float = 0.055f,
+    val hipOffsetX: Float = 0.10f
+)
+
+object SpriteRigCatalog {
+    val BHEEM = SpriteLegRig(
+        hipYFraction = 0.56f,
+        legSplitXFraction = 0.49f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 22f,
+        liftFraction = 0.095f,
+        upperOverlapY = 0.075f,
+        legOverlapX = 0.07f,
+        hipOffsetX = 0.10f
+    )
+
+    val DAANAV = SpriteLegRig(
+        hipYFraction = 0.65f,
+        legSplitXFraction = 0.51f,
+        // Keeps Daanav's tall wooden polearm shaft rigidly attached to his hand while both legs stride!
+        upperKeepLeftXFraction = 0.17f,
+        strideDeg = 21f,
+        liftFraction = 0.085f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.045f,
+        hipOffsetX = 0.11f
+    )
+
+    val RIVAL = SpriteLegRig(
+        hipYFraction = 0.55f,
+        legSplitXFraction = 0.49f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 24f,
+        liftFraction = 0.10f,
+        upperOverlapY = 0.06f,
+        legOverlapX = 0.05f,
+        hipOffsetX = 0.10f
+    )
+
+    val KIRMADA = SpriteLegRig(
+        hipYFraction = 0.65f,
+        legSplitXFraction = 0.54f,
+        // Keeps Kirmada's wooden skull-axe shaft solidly attached to his hand during running!
+        upperKeepLeftXFraction = 0.25f,
+        strideDeg = 20f,
+        liftFraction = 0.08f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.11f
+    )
+
+    val CHUTKI = SpriteLegRig(
+        hipYFraction = 0.75f,
+        legSplitXFraction = 0.50f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 18f,
+        liftFraction = 0.075f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.045f,
+        hipOffsetX = 0.09f
+    )
+
+    val KALIYA = SpriteLegRig(
+        hipYFraction = 0.67f,
+        legSplitXFraction = 0.49f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 20f,
+        liftFraction = 0.085f,
+        upperOverlapY = 0.06f,
+        legOverlapX = 0.05f,
+        hipOffsetX = 0.11f
+    )
+
+    val SOLDIER = SpriteLegRig(
+        hipYFraction = 0.78f,
+        legSplitXFraction = 0.56f,
+        // Keeps Soldier's tall vertical spear shaft attached while both legs stride!
+        upperKeepLeftXFraction = 0.42f,
+        strideDeg = 20f,
+        liftFraction = 0.08f,
+        upperOverlapY = 0.05f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.09f
+    )
+
+    val DHOLU_BHOLU = SpriteLegRig(
+        hipYFraction = 0.73f,
+        legSplitXFraction = 0.50f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 16f,
+        liftFraction = 0.085f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.16f
+    )
+
+    val RAJU = SpriteLegRig(
+        hipYFraction = 0.72f,
+        legSplitXFraction = 0.50f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 22f,
+        liftFraction = 0.09f,
+        upperOverlapY = 0.06f,
+        legOverlapX = 0.05f,
+        hipOffsetX = 0.10f
+    )
+
+    val JAGGU = SpriteLegRig(
+        hipYFraction = 0.71f,
+        legSplitXFraction = 0.51f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 22f,
+        liftFraction = 0.09f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.05f,
+        hipOffsetX = 0.09f
+    )
+
+    val DEFAULT = SpriteLegRig(
+        hipYFraction = 0.58f,
+        legSplitXFraction = 0.50f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 21f,
+        liftFraction = 0.085f,
+        upperOverlapY = 0.06f,
+        legOverlapX = 0.05f,
+        hipOffsetX = 0.10f
+    )
+
+    fun forSpriteRes(spriteRes: Int?): SpriteLegRig = when (spriteRes) {
+        R.drawable.sprite_bheem_stance -> BHEEM
+        R.drawable.sprite_chutki_stance -> CHUTKI
+        R.drawable.sprite_kaliya_stance -> KALIYA
+        R.drawable.sprite_soldier_stance -> SOLDIER
+        R.drawable.sprite_dholu_bholu_stance -> DHOLU_BHOLU
+        R.drawable.sprite_raju_stance -> RAJU
+        R.drawable.sprite_jaggu_stance -> JAGGU
+        R.drawable.sprite_daanav_stance -> DAANAV
+        R.drawable.sprite_kirmada_stance -> KIRMADA
+        R.drawable.sprite_rival_stance -> RIVAL
+        else -> DEFAULT
+    }
+}
+
+/**
+ * Draws a sprite in local space centered at (0, 0) spanning [-drawW/2..+drawW/2] x [-drawH/2..+drawH/2]
+ * with independently articulated left & right legs swinging forward and backward around their hip pivots.
+ *
+ * Works smoothly for running, walking, and mid-air action jumps on all characters!
+ */
+fun DrawScope.drawArticulatedLegsSprite(
+    bmp: ImageBitmap,
+    rig: SpriteLegRig,
+    drawW: Float,
+    drawH: Float,
+    stridePhase: Float,
+    strideIntensity: Float, // 0..1 (1f = full sprint, 0.68f = walk)
+    isJumping: Boolean,
+    jumpVy: Float,
+    facesRightNaturally: Boolean,
+    colorFilter: ColorFilter? = null,
+    alpha: Float = 1f
+) {
+    val srcW = bmp.width
+    val srcH = bmp.height
+    if (srcW <= 2 || srcH <= 2) return
+
+    val leftDst = -drawW * 0.5f
+    val topDst = -drawH * 0.5f
+    val pxToDstX = drawW / srcW.toFloat()
+    val pxToDstY = drawH / srcH.toFloat()
+
+    val hipSrcY = (srcH * rig.hipYFraction).roundToInt().coerceIn(2, srcH - 4)
+    val upperBottomSrcY = (srcH * (rig.hipYFraction + rig.upperOverlapY)).roundToInt().coerceIn(hipSrcY, srcH)
+    val splitSrcX = (srcW * rig.legSplitXFraction).roundToInt().coerceIn(4, srcW - 4)
+    val keepLeftSrcX = (srcW * rig.upperKeepLeftXFraction).roundToInt().coerceIn(0, splitSrcX - 2)
+    val legOverlapPx = (srcW * rig.legOverlapX).roundToInt().coerceAtLeast(2)
+
+    val legLeftStartSrcX = keepLeftSrcX
+    val legLeftEndSrcX = (splitSrcX + legOverlapPx).coerceAtMost(srcW)
+    val legRightStartSrcX = (splitSrcX - legOverlapPx).coerceAtLeast(keepLeftSrcX)
+    val legRightEndSrcX = srcW
+
+    // Compute alternating hip swing angles (degrees) and smooth passing-frame foot lifts
+    val maxSwing = rig.strideDeg * strideIntensity.coerceIn(0f, 1.15f)
+    val legLiftPx = drawH * rig.liftFraction * strideIntensity.coerceIn(0f, 1.15f)
+
+    val leftAngle: Float
+    val rightAngle: Float
+    val leftLift: Float
+    val rightLift: Float
+    val torsoBobAngle: Float
+
+    if (isJumping) {
+        // Heroic split-leg airborne pose: front knee lifts forward, back leg trails behind!
+        val airFactor = (0.65f + (abs(jumpVy) * 0.045f)).coerceIn(0.65f, 1.0f)
+        val dir = if (facesRightNaturally) 1f else -1f
+        leftAngle = dir * 18f * airFactor
+        rightAngle = -dir * 20f * airFactor
+        leftLift = if (facesRightNaturally) drawH * 0.025f else drawH * 0.065f
+        rightLift = if (facesRightNaturally) drawH * 0.065f else drawH * 0.025f
+        torsoBobAngle = 0f
+    } else {
+        // Opposite-phase scissor stride so both feet alternate forward & backward visibly!
+        val s = sin(stridePhase)
+        val c = cos(stridePhase)
+        leftAngle = s * maxSwing
+        rightAngle = -s * maxSwing
+        // Lift the swinging leg slightly off the ground as it passes forward
+        leftLift = max(0f, c) * legLiftPx
+        rightLift = max(0f, -c) * legLiftPx
+        torsoBobAngle = s * 2.8f * strideIntensity
+    }
+
+    val hipDstY = topDst + hipSrcY * pxToDstY
+    val leftHipDstX = leftDst + (splitSrcX - srcW * rig.hipOffsetX) * pxToDstX
+    val rightHipDstX = leftDst + (splitSrcX + srcW * rig.hipOffsetX) * pxToDstX
+
+    // Slight depth shade on the trailing leg for crisp 3D separation
+    val backLegFilter = colorFilter ?: ColorFilter.tint(Color(0x1E0A0604), BlendMode.SrcAtop)
+    val leftIsBack = leftAngle > rightAngle
+
+    fun drawLegSlice(
+        startSrcX: Int,
+        endSrcX: Int,
+        pivotX: Float,
+        angleDeg: Float,
+        liftY: Float,
+        filter: ColorFilter?
+    ) {
+        val sliceW = (endSrcX - startSrcX).coerceAtLeast(1)
+        val sliceH = (srcH - hipSrcY).coerceAtLeast(1)
+        val dLeft = leftDst + startSrcX * pxToDstX
+        val dTop = hipDstY - liftY
+        val dW = sliceW * pxToDstX
+        val dH = sliceH * pxToDstY
+        withTransform({
+            rotate(degrees = angleDeg, pivot = Offset(pivotX, hipDstY - liftY * 0.35f))
+        }) {
+            drawImage(
+                image = bmp,
+                srcOffset = IntOffset(startSrcX, hipSrcY),
+                srcSize = IntSize(sliceW, sliceH),
+                dstOffset = IntOffset(dLeft.roundToInt(), dTop.roundToInt()),
+                dstSize = IntSize(dW.roundToInt().coerceAtLeast(1), dH.roundToInt().coerceAtLeast(1)),
+                alpha = alpha,
+                colorFilter = filter
+            )
+        }
+    }
+
+    // 1. Draw trailing leg first (underneath)
+    if (leftIsBack) {
+        drawLegSlice(legLeftStartSrcX, legLeftEndSrcX, leftHipDstX, leftAngle, leftLift, backLegFilter)
+        drawLegSlice(legRightStartSrcX, legRightEndSrcX, rightHipDstX, rightAngle, rightLift, colorFilter)
+    } else {
+        drawLegSlice(legRightStartSrcX, legRightEndSrcX, rightHipDstX, rightAngle, rightLift, backLegFilter)
+        drawLegSlice(legLeftStartSrcX, legLeftEndSrcX, leftHipDstX, leftAngle, leftLift, colorFilter)
+    }
+
+    // 2. Draw upper body (head, torso, arms & waist overlap strip) with subtle counter-twist!
+    withTransform({
+        rotate(degrees = torsoBobAngle, pivot = Offset(leftDst + splitSrcX * pxToDstX, hipDstY))
+    }) {
+        drawImage(
+            image = bmp,
+            srcOffset = IntOffset(0, 0),
+            srcSize = IntSize(srcW, upperBottomSrcY),
+            dstOffset = IntOffset(leftDst.roundToInt(), topDst.roundToInt()),
+            dstSize = IntSize(drawW.roundToInt().coerceAtLeast(1), (upperBottomSrcY * pxToDstY).roundToInt().coerceAtLeast(1)),
+            alpha = alpha,
+            colorFilter = colorFilter
+        )
+
+        // 3. Keep weapon shaft (e.g. Daanav polearm) unbroken from top to bottom attached to hand!
+        if (keepLeftSrcX > 0) {
+            val lowerH = (srcH - upperBottomSrcY).coerceAtLeast(0)
+            if (lowerH > 0) {
+                drawImage(
+                    image = bmp,
+                    srcOffset = IntOffset(0, upperBottomSrcY),
+                    srcSize = IntSize(keepLeftSrcX, lowerH),
+                    dstOffset = IntOffset(leftDst.roundToInt(), (topDst + upperBottomSrcY * pxToDstY).roundToInt()),
+                    dstSize = IntSize(
+                        (keepLeftSrcX * pxToDstX).roundToInt().coerceAtLeast(1),
+                        (lowerH * pxToDstY).roundToInt().coerceAtLeast(1)
+                    ),
+                    alpha = alpha,
+                    colorFilter = colorFilter
+                )
+            }
+        }
+    }
+}

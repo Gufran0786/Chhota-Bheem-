@@ -1,0 +1,6 @@
+{
+  "name": "Shadow Blade",
+  "description": "Fast-paced silhouette martial arts fighting game with smooth touch controls, articulated skeletal physics, ragdoll knockdowns, weapons, and dojo duels.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,1392 @@
+package com.example.game.adventure
+
+import com.example.game.audio.SoundEngine
+import com.example.game.data.GamePreferences
+import com.example.game.model.FloatingCallout
+import com.example.game.model.HeroProfile
+import com.example.game.model.InputAction
+import com.example.game.model.MoveId
+import com.example.game.model.Particle
+import com.example.game.model.ParticleKind
+import com.example.game.model.PlayableHeroes
+import com.example.game.model.ShockwaveRing
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.random.Random
+
+/**
+ * 120Hz fixed-timestep Ninja Arashi-style side-scrolling action-platformer engine
+ * for Stage: "Chhota Bheem aur Krishna" (5 Levels).
+ *
+ * Features:
+ * - Bheem (4 ft, 200 HP, Fist = 10 HP, Kick = 15 HP) running, crouching, double-jumping,
+ *   dashing/rolling, blocking with curved shield + counter punch, and Shadow Burst!
+ * - Hill Climb Racing-style collectible Gold Coins & glowing Laddoos (1 Laddoo = +10 HP)!
+ * - 6 ft Daanav enemies (20 HP, Weapon = 10 HP) with patrol AI, polearm attacks,
+ *   blocking sparks, and dramatic K.O. launch -> bounce -> stay FLAT down on the ground!
+ * - Level 5 Boss Arena Finale (placeholder Boss ready to swap when Boss image arrives).
+ */
+class AdventureEngine(
+    private val prefs: GamePreferences,
+    private val sound: SoundEngine,
+    private val onHaptic: (heavy: Boolean) -> Unit
+) {
+    companion object {
+        private const val FIXED_DT = 1f / 120f
+        private const val GRAVITY = -25.5f
+        private const val RUN_SPEED = 5.4f
+        private const val JUMP_VEL = 10.6f
+        private const val DOUBLE_JUMP_VEL = 9.8f
+        private const val DASH_VEL = 11.4f
+        private const val COYOTE_TIME = 0.12f
+        private const val JUMP_BUFFER_TIME = 0.14f
+        private const val PLAYER_PICKUP_RADIUS = 0.96f
+    }
+
+    private val rng = Random(System.currentTimeMillis())
+
+    var screen: AdventureScreenState = AdventureScreenState.STAGE_MAP
+        private set
+
+    var currentLevel: AdventureLevelDef = KrishnaStageCatalog.level(1)
+        private set
+
+    val selectedHero: HeroProfile
+        get() {
+            val savedId = prefs.selectedHeroId
+            val candidate = PlayableHeroes.firstOrNull { it.id == savedId }
+            return if (candidate != null && prefs.isHeroUnlocked(candidate.id)) candidate
+            else PlayableHeroes.first()
+        }
+
+    // Player Hero state
+    var px: Float = 1.6f
+    var py: Float = 0f
+    var pvx: Float = 0f
+    var pvy: Float = 0f
+    var pFacing: Float = 1f
+    var pGrounded: Boolean = true
+    var pMaxHp: Float = selectedHero.maxHp
+    var pHp: Float = selectedHero.maxHp
+    var pTrailHp: Float = selectedHero.maxHp
+    var pEnergy: Float = 0f
+    var pMove: MoveId = MoveId.IDLE
+    var pMoveTime: Float = 0f
+    var pMoveDuration: Float = 0.36f
+    var pAttackHitIds = HashSet<Int>()
+    var pStunTimer: Float = 0f
+    var pInvulnTimer: Float = 0f
+    var pFlashTimer: Float = 0f
+    var pBlockImpactTimer: Float = 0f
+    var pBlockCounterTimer: Float = 0f
+    var pLandSquashTimer: Float = 0f
+    var pCombo: Int = 0
+    var pComboResetTimer: Float = 0f
+    var pIsKoDown: Boolean = false
+    var pKoFallProgress: Float = 0f
+    var pKoHasBounced: Boolean = false
+    var pHealGlowTimer: Float = 0f
+    private var coyoteTimer = 0f
+    private var jumpBufferTimer = 0f
+    private var jumpsRemaining = 2
+    private var lastSafeX = 1.6f
+    private var lastSafeY = 0f
+    private var spikeCooldown = 0f
+
+    // Level entities
+    val enemies = ArrayList<AdventureEnemy>(10)
+    val collectibles = ArrayList<CollectibleEntity>(64)
+    val particles = ArrayList<Particle>(140)
+    val shockwaves = ArrayList<ShockwaveRing>(18)
+    val callouts = ArrayList<FloatingCallout>(20)
+    val ambientLeaves = ArrayList<Particle>(26)
+    val laserBeams = ArrayList<LaserBeamEffect>(8)
+
+    // Camera state
+    var camX: Float = 5.4f
+        private set
+    var camY: Float = 1.55f
+        private set
+    var shakeMag: Float = 0f
+        private set
+    var shakeOffsetX: Float = 0f
+        private set
+    var shakeOffsetY: Float = 0f
+        private set
+    var screenFlashAlpha: Float = 0f
+        private set
+    var worldTime: Float = 0f
+        private set
+
+    // Input controls from UI
+    @Volatile var moveInputX: Float = 0f
+    @Volatile var moveInputY: Float = 0f
+    @Volatile var blockHeld: Boolean = false
+
+    // Progression counters
+    private var coinsCollected = 0
+    private var levelTotalCoins = 0
+    private var laddoosEaten = 0
+    private var daanavsDefeated = 0
+    private var score = 0
+    private var bossArenaLocked = false
+    private var bossDefeated = false
+    private var accumulator = 0f
+    private var hitstopTimer = 0f
+    private var hudPublishTimer = 0f
+    private var koOverlayDelay = 0f
+    private var pFootDustTimer = 0f
+
+    var renderTick: Long = 0L
+        private set
+
+    private val _hudState = MutableStateFlow(buildSnapshot())
+    val hudState: StateFlow<AdventureHudSnapshot> = _hudState.asStateFlow()
+
+    init {
+        sound.enabled = prefs.soundEnabled
+        seedAmbientLeaves()
+        loadLevel(prefs.adventureUnlockedLevel.coerceIn(1, KrishnaStageCatalog.levels.size), startPlaying = false)
+    }
+
+    private fun seedAmbientLeaves() {
+        ambientLeaves.clear()
+        repeat(24) {
+            ambientLeaves.add(
+                Particle(
+                    x = rng.nextFloat() * 18f - 4f,
+                    y = rng.nextFloat() * 6.5f + 0.5f,
+                    vx = -(0.5f + rng.nextFloat() * 0.7f),
+                    vy = -(0.22f + rng.nextFloat() * 0.35f),
+                    life = 10f,
+                    maxLife = 10f,
+                    size = 0.045f + rng.nextFloat() * 0.035f,
+                    colorHex = 0xFFFFF3CC,
+                    kind = ParticleKind.PETAL
+                )
+            )
+        }
+    }
+
+    fun startLevel(levelNumber: Int) {
+        loadLevel(levelNumber.coerceIn(1, KrishnaStageCatalog.levels.size), startPlaying = true)
+    }
+
+    fun restartLevel() {
+        loadLevel(currentLevel.levelNumber, startPlaying = true)
+    }
+
+    fun startNextLevel() {
+        val next = (currentLevel.levelNumber + 1).coerceAtMost(KrishnaStageCatalog.levels.size)
+        loadLevel(next, startPlaying = true)
+    }
+
+    fun openStageMap() {
+        moveInputX = 0f
+        moveInputY = 0f
+        blockHeld = false
+        screen = AdventureScreenState.STAGE_MAP
+        publishHud()
+    }
+
+    fun openStageSelect() {
+        moveInputX = 0f
+        moveInputY = 0f
+        blockHeld = false
+        screen = AdventureScreenState.STAGE_SELECT
+        publishHud()
+    }
+
+    fun openLevelSelect() {
+        moveInputX = 0f
+        moveInputY = 0f
+        blockHeld = false
+        screen = AdventureScreenState.LEVEL_SELECT
+        publishHud()
+    }
+
+    fun pause() {
+        if (screen == AdventureScreenState.PLAYING) {
+            screen = AdventureScreenState.PAUSED
+            moveInputX = 0f
+            moveInputY = 0f
+            blockHeld = false
+            publishHud()
+        }
+    }
+
+    fun resume() {
+        if (screen == AdventureScreenState.PAUSED) {
+            screen = AdventureScreenState.PLAYING
+            publishHud()
+        }
+    }
+
+    fun toggleSound() {
+        val next = !prefs.soundEnabled
+        prefs.soundEnabled = next
+        sound.enabled = next
+        publishHud()
+    }
+
+    fun toggleHaptics() {
+        prefs.hapticsEnabled = !prefs.hapticsEnabled
+        publishHud()
+    }
+
+    fun buyBurstStart(): Boolean {
+        if (prefs.burstStartOwned || prefs.totalCoins < 20) return false
+        prefs.totalCoins -= 20
+        prefs.burstStartOwned = true
+        sound.play(SoundEngine.Sfx.VICTORY_CHIME, 0.7f)
+        onHaptic(false)
+        publishHud()
+        return true
+    }
+
+    fun buyShieldStart(): Boolean {
+        if (prefs.shieldStartOwned || prefs.totalCoins < 30) return false
+        prefs.totalCoins -= 30
+        prefs.shieldStartOwned = true
+        sound.play(SoundEngine.Sfx.VICTORY_CHIME, 0.7f)
+        onHaptic(false)
+        publishHud()
+        return true
+    }
+
+    fun unlockOrSelectHero(heroId: String): Boolean {
+        val hero = PlayableHeroes.firstOrNull { it.id == heroId } ?: return false
+        if (!prefs.isHeroUnlocked(hero.id)) {
+            if (prefs.totalCoins < hero.unlockCostCoins) return false
+            prefs.totalCoins -= hero.unlockCostCoins
+            prefs.unlockHero(hero.id)
+            sound.play(SoundEngine.Sfx.VICTORY_CHIME, 0.78f)
+            onHaptic(false)
+        } else {
+            sound.play(SoundEngine.Sfx.COIN_PICKUP, 0.48f)
+        }
+        prefs.selectedHeroId = hero.id
+        pMaxHp = hero.maxHp
+        if (screen != AdventureScreenState.PLAYING) {
+            pHp = hero.maxHp
+            pTrailHp = hero.maxHp
+        }
+        publishHud()
+        return true
+    }
+
+    fun refreshFromPreferences() {
+        val hero = selectedHero
+        pMaxHp = hero.maxHp
+        if (screen != AdventureScreenState.PLAYING) {
+            pHp = hero.maxHp
+            pTrailHp = hero.maxHp
+        }
+        publishHud()
+    }
+
+    private fun loadLevel(levelNumber: Int, startPlaying: Boolean) {
+        currentLevel = KrishnaStageCatalog.level(levelNumber)
+        val hero = selectedHero
+        px = 1.6f
+        py = 0f
+        pvx = 0f
+        pvy = 0f
+        pFacing = 1f
+        pGrounded = true
+        pMaxHp = hero.maxHp
+        pHp = hero.maxHp
+        pTrailHp = hero.maxHp
+        val consumeBurst = startPlaying && prefs.burstStartOwned
+        val consumeShield = startPlaying && prefs.shieldStartOwned
+        if (consumeBurst) prefs.burstStartOwned = false
+        if (consumeShield) prefs.shieldStartOwned = false
+        pEnergy = if (consumeBurst) 100f else 0f
+        pMove = MoveId.IDLE
+        pMoveTime = 0f
+        pMoveDuration = 0.36f
+        pAttackHitIds.clear()
+        pStunTimer = 0f
+        pInvulnTimer = if (consumeShield) 4.0f else 0f
+        pFlashTimer = 0f
+        pBlockImpactTimer = 0f
+        pBlockCounterTimer = 0f
+        pLandSquashTimer = 0f
+        pCombo = 0
+        pComboResetTimer = 0f
+        pIsKoDown = false
+        pKoFallProgress = 0f
+        pKoHasBounced = false
+        pHealGlowTimer = 0f
+        coyoteTimer = 0f
+        jumpBufferTimer = 0f
+        jumpsRemaining = 2
+        lastSafeX = 1.6f
+        lastSafeY = 0f
+        spikeCooldown = 0f
+        koOverlayDelay = 0f
+        bossArenaLocked = false
+        bossDefeated = false
+        moveInputX = 0f
+        moveInputY = 0f
+        blockHeld = false
+        hitstopTimer = 0f
+        shakeMag = 0f
+        screenFlashAlpha = 0f
+
+        enemies.clear()
+        currentLevel.enemySpawns.forEachIndexed { idx, sp ->
+            enemies.add(
+                AdventureEnemy(
+                    id = idx + 1,
+                    x = sp.x,
+                    y = sp.y,
+                    patrolMinX = (sp.x - sp.patrolRange).coerceAtLeast(1.5f),
+                    patrolMaxX = (sp.x + sp.patrolRange).coerceAtMost(currentLevel.lengthX - 1.2f),
+                    isBoss = sp.isBoss,
+                    name = sp.name,
+                    bodyScale = if (sp.isBoss) KIRMADA_BODY_SCALE else DAANAV_BODY_SCALE,
+                    stanceBodyFraction = if (sp.isBoss) KIRMADA_STANCE_BODY_FRACTION else DAANAV_STANCE_BODY_FRACTION,
+                    hp = sp.hp,
+                    maxHp = sp.hp,
+                    trailHp = sp.hp,
+                    weaponDamage = if (sp.isBoss) KIRMADA_WEAPON_DMG else DAANAV_WEAPON_DMG
+                )
+            )
+        }
+
+        collectibles.clear()
+        var coinTotal = 0
+        currentLevel.collectibles.forEachIndexed { idx, c ->
+            if (c.kind == CollectibleKind.COIN) coinTotal++
+            collectibles.add(
+                CollectibleEntity(
+                    id = idx + 1,
+                    x = c.x,
+                    y = c.y,
+                    kind = c.kind,
+                    bobPhase = idx * 0.55f
+                )
+            )
+        }
+        levelTotalCoins = coinTotal
+        coinsCollected = 0
+        laddoosEaten = 0
+        daanavsDefeated = 0
+        score = 0
+
+        particles.clear()
+        shockwaves.clear()
+        callouts.clear()
+        laserBeams.clear()
+
+        camX = 5.4f
+        camY = 1.55f
+        screen = if (startPlaying) AdventureScreenState.PLAYING else AdventureScreenState.STAGE_MAP
+        if (startPlaying) {
+            sound.play(SoundEngine.Sfx.ROUND_GONG, 0.55f)
+        }
+        publishHud()
+    }
+
+    fun triggerJump() {
+        if (screen != AdventureScreenState.PLAYING || pIsKoDown) return
+        jumpBufferTimer = JUMP_BUFFER_TIME
+    }
+
+    fun triggerDash() {
+        if (screen != AdventureScreenState.PLAYING || pIsKoDown || pStunTimer > 0f) return
+        if (pMove == MoveId.ROLL_FWD || pMove == MoveId.SHADOW_DASH) return
+        pMove = MoveId.ROLL_FWD
+        pMoveTime = 0f
+        pMoveDuration = 0.34f
+        pInvulnTimer = 0.34f
+        val dir = if (abs(moveInputX) > 0.2f) (if (moveInputX >= 0f) 1f else -1f) else pFacing
+        pFacing = dir
+        pvx = dir * DASH_VEL
+        spawnDustBurst(px, py + 0.04f, 8)
+        sound.play(SoundEngine.Sfx.ROLL, 0.72f)
+    }
+
+    fun triggerAction(action: InputAction) {
+        if (screen != AdventureScreenState.PLAYING || pIsKoDown || pStunTimer > 0f) return
+        when (action) {
+            InputAction.PUNCH -> {
+                if (pBlockCounterTimer > 0f) {
+                    pBlockCounterTimer = 0f
+                    startPlayerAttack(MoveId.PUNCH_3, duration = 0.34f, lunge = 4.4f)
+                    spawnCallout(px, py + 1.45f, "COUNTER!", 0xFFFFE066, 1.15f)
+                    shockwaves.add(ShockwaveRing(px + pFacing * 0.45f, py + 0.85f, 0f, 0.26f, 1.1f, 0xFFFFE066))
+                } else if (!pGrounded) {
+                    startPlayerAttack(MoveId.AIR_SLASH, duration = 0.32f, lunge = 3.2f)
+                } else if (moveInputY < -0.48f) {
+                    startPlayerAttack(MoveId.UPPERCUT, duration = 0.36f, lunge = 2.6f)
+                } else {
+                    val next = if (pMove == MoveId.PUNCH_1 && pMoveTime > 0.14f) MoveId.PUNCH_2 else MoveId.PUNCH_1
+                    startPlayerAttack(next, duration = 0.31f, lunge = 2.8f)
+                }
+            }
+            InputAction.KICK -> {
+                if (!pGrounded) {
+                    startPlayerAttack(MoveId.FLYING_KICK, duration = 0.38f, lunge = 5.4f)
+                } else if (moveInputY < -0.48f) {
+                    startPlayerAttack(MoveId.SWEEP, duration = 0.38f, lunge = 3.4f)
+                } else {
+                    startPlayerAttack(MoveId.KICK_1, duration = 0.36f, lunge = 3.2f)
+                }
+            }
+            InputAction.SHADOW -> {
+                if (pEnergy >= 100f) {
+                    pEnergy = 0f
+                    pInvulnTimer = 0.48f
+                    startPlayerAttack(MoveId.SHADOW_DASH, duration = 0.42f, lunge = 11.8f)
+                    screenFlashAlpha = 0.26f
+                    sound.play(SoundEngine.Sfx.SHADOW_DASH, 0.92f)
+                    spawnCallout(px, py + 1.65f, "LADDOO POWER!", 0xFFFFE066, 1.18f)
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    private fun startPlayerAttack(moveId: MoveId, duration: Float, lunge: Float) {
+        pMove = moveId
+        pMoveTime = 0f
+        pMoveDuration = duration
+        pAttackHitIds.clear()
+        pvx = pFacing * lunge
+        sound.play(
+            if (moveId == MoveId.KICK_1 || moveId == MoveId.FLYING_KICK || moveId == MoveId.PUNCH_3)
+                SoundEngine.Sfx.WHOOSH_HEAVY else SoundEngine.Sfx.WHOOSH_LIGHT,
+            0.66f
+        )
+    }
+
+    fun updateFrame(rawDt: Float) {
+        val dt = rawDt.coerceIn(0f, 0.05f)
+        if (screen == AdventureScreenState.PAUSED) return
+
+        // Camera shake & flash decay
+        shakeMag = max(0f, shakeMag - dt * 36f)
+        if (shakeMag > 0.1f) {
+            shakeOffsetX = (rng.nextFloat() * 2f - 1f) * shakeMag
+            shakeOffsetY = (rng.nextFloat() * 2f - 1f) * shakeMag
+        } else {
+            shakeOffsetX = 0f
+            shakeOffsetY = 0f
+        }
+        screenFlashAlpha = max(0f, screenFlashAlpha - dt * 3.5f)
+
+        if (hitstopTimer > 0f) {
+            hitstopTimer = max(0f, hitstopTimer - dt)
+            updateAmbientLeaves(dt * 0.35f)
+            renderTick++
+            return
+        }
+
+        accumulator += dt
+        var steps = 0
+        while (accumulator >= FIXED_DT && steps < 6) {
+            stepSimulation(FIXED_DT)
+            accumulator -= FIXED_DT
+            steps++
+        }
+
+        hudPublishTimer += dt
+        if (hudPublishTimer >= 0.05f) {
+            hudPublishTimer = 0f
+            publishHud()
+        }
+        renderTick++
+    }
+
+    private fun stepSimulation(dt: Float) {
+        worldTime += dt
+        updateAmbientLeaves(dt)
+
+        // Gentle idle breathing on Home / Stage Select / Level Select screens
+        if (screen == AdventureScreenState.STAGE_MAP ||
+            screen == AdventureScreenState.STAGE_SELECT ||
+            screen == AdventureScreenState.LEVEL_SELECT
+        ) {
+            updateParticles(dt)
+            return
+        }
+
+        pTrailHp = if (pTrailHp > pHp) max(pHp, pTrailHp - 42f * dt) else pHp
+
+        // Step Bheem
+        stepPlayer(dt)
+
+        // Step Collectibles (Coins & Laddoos!)
+        if (screen == AdventureScreenState.PLAYING) {
+            checkCollectibles()
+        }
+
+        // Step Enemies (6 ft Daanavs & Level 5 Boss!)
+        for (e in enemies) {
+            stepEnemy(e, dt)
+        }
+
+        // Check Finish Gate!
+        if (screen == AdventureScreenState.PLAYING) {
+            val bossAllowsExit = !currentLevel.isBossLevel || bossDefeated
+            if (bossAllowsExit && px >= currentLevel.lengthX - 0.85f) {
+                completeLevel()
+            }
+        }
+
+        // Delay Game Over overlay slightly so user sees Bheem fall & bounce flat on the grass!
+        if (pIsKoDown && screen == AdventureScreenState.PLAYING) {
+            koOverlayDelay += dt
+            if (koOverlayDelay >= 1.55f) {
+                screen = AdventureScreenState.GAME_OVER
+                sound.play(SoundEngine.Sfx.DEFEAT_CHORD, 0.82f)
+                publishHud()
+            }
+        }
+
+        updateParticles(dt)
+        updateShockwaves(dt)
+        updateCallouts(dt)
+        updateLaserBeams(dt)
+
+        // Smooth zoomed-out camera tracking with generous forward look-ahead
+        val minCamX = if (bossArenaLocked) currentLevel.lengthX - 12.6f else 5.2f
+        val maxCamX = currentLevel.lengthX - 4.2f
+        val targetCamX = if (bossArenaLocked) {
+            (currentLevel.lengthX - 7.8f).coerceIn(minCamX, maxCamX)
+        } else {
+            (px + pFacing * 2.65f).coerceIn(minCamX, maxCamX.coerceAtLeast(minCamX))
+        }
+        val targetCamY = 1.55f + (py * 0.38f).coerceIn(0f, 1.8f)
+        val camLerp = 1f - exp(-6.8f * dt)
+        camX += (targetCamX - camX) * camLerp
+        camY += (targetCamY - camY) * camLerp
+    }
+
+    private fun stepPlayer(dt: Float) {
+        if (pFlashTimer > 0f) pFlashTimer = max(0f, pFlashTimer - dt)
+        if (pInvulnTimer > 0f) pInvulnTimer = max(0f, pInvulnTimer - dt)
+        if (pBlockImpactTimer > 0f) pBlockImpactTimer = max(0f, pBlockImpactTimer - dt)
+        if (pBlockCounterTimer > 0f) pBlockCounterTimer = max(0f, pBlockCounterTimer - dt)
+        if (pLandSquashTimer > 0f) pLandSquashTimer = max(0f, pLandSquashTimer - dt)
+        if (pHealGlowTimer > 0f) pHealGlowTimer = max(0f, pHealGlowTimer - dt)
+        if (spikeCooldown > 0f) spikeCooldown = max(0f, spikeCooldown - dt)
+        if (coyoteTimer > 0f) coyoteTimer = max(0f, coyoteTimer - dt)
+        if (jumpBufferTimer > 0f) jumpBufferTimer = max(0f, jumpBufferTimer - dt)
+        if (pComboResetTimer > 0f) {
+            pComboResetTimer -= dt
+            if (pComboResetTimer <= 0f) pCombo = 0
+        }
+
+        // Bheem K.O. ground launch, bounce & flat down
+        if (pIsKoDown) {
+            pMove = MoveId.KNOCKDOWN
+            pMoveTime += dt
+            pKoFallProgress = (pKoFallProgress + dt * 1.9f).coerceAtMost(1f)
+            if (!pGrounded || pvy > 0f) {
+                pvy += GRAVITY * dt
+                py += pvy * dt
+            }
+            px += pvx * dt
+            pvx *= if (pGrounded) 0.84f else 0.992f
+            val floorY = surfaceYAt(px, py)
+            if (floorY != null && py <= floorY) {
+                py = floorY
+                if (!pKoHasBounced) {
+                    pKoHasBounced = true
+                    pvy = 2.6f
+                    pvx *= 0.42f
+                    pGrounded = false
+                    spawnDustBurst(px, py + 0.05f, 14)
+                    shakeMag = max(shakeMag, 10f)
+                } else {
+                    pvy = 0f
+                    pGrounded = true
+                }
+            }
+            return
+        }
+
+        if (screen != AdventureScreenState.PLAYING) {
+            pMove = if (screen == AdventureScreenState.LEVEL_CLEAR || screen == AdventureScreenState.STAGE_COMPLETE) {
+                MoveId.VICTORY
+            } else MoveId.IDLE
+            return
+        }
+
+        pMoveTime += dt
+
+        // State recovery timers
+        if (pStunTimer > 0f) {
+            pStunTimer = max(0f, pStunTimer - dt)
+            if (pStunTimer <= 0f && pGrounded) {
+                pMove = MoveId.IDLE
+                pMoveTime = 0f
+            }
+        } else if (pMove == MoveId.ROLL_FWD && pMoveTime >= pMoveDuration) {
+            pMove = if (pGrounded) MoveId.IDLE else MoveId.JUMP
+            pMoveTime = 0f
+            pvx *= 0.45f
+        } else if (pMove.isAttack && pMoveTime >= pMoveDuration) {
+            pMove = if (pGrounded) MoveId.IDLE else MoveId.JUMP
+            pMoveTime = 0f
+        }
+
+        // Player movement input
+        val lockedAction = pStunTimer > 0f || pMove.isAttack || pMove == MoveId.ROLL_FWD
+        if (!lockedAction) {
+            when {
+                blockHeld && pGrounded -> {
+                    pMove = MoveId.BLOCK
+                    pvx *= 0.72f
+                }
+                moveInputY < -0.58f && pGrounded -> {
+                    pMove = MoveId.CROUCH
+                    pvx *= 0.75f
+                }
+                abs(moveInputX) > 0.16f -> {
+                    pFacing = if (moveInputX >= 0f) 1f else -1f
+                    pvx = pFacing * RUN_SPEED * abs(moveInputX).coerceIn(0.45f, 1f)
+                    if (pGrounded) {
+                        pMove = MoveId.WALK_FWD
+                        pFootDustTimer -= dt
+                        if (pFootDustTimer <= 0f) {
+                            pFootDustTimer = 0.22f
+                            spawnDustBurst(px - pFacing * 0.22f, py + 0.03f, 2)
+                        }
+                    }
+                }
+                else -> {
+                    pvx *= if (pGrounded) 0.76f else 0.96f
+                    if (pGrounded) pMove = MoveId.IDLE
+                }
+            }
+        } else if (pMove == MoveId.ROLL_FWD) {
+            pvx *= 0.965f
+        } else if (pMove.isAttack) {
+            pvx *= 0.92f
+            // Active hit window checks against all Daanavs!
+            if (pMoveTime >= pMoveDuration * 0.18f && pMoveTime <= pMoveDuration * 0.74f) {
+                checkPlayerAttackHits()
+            }
+        }
+
+        // Coyote-time & Double Jump!
+        if (jumpBufferTimer > 0f && pStunTimer <= 0f) {
+            if (pGrounded || coyoteTimer > 0f) {
+                pvy = JUMP_VEL
+                pGrounded = false
+                coyoteTimer = 0f
+                jumpBufferTimer = 0f
+                jumpsRemaining = 1
+                pMove = MoveId.JUMP
+                pMoveTime = 0f
+                spawnDustBurst(px, py + 0.04f, 6)
+                sound.play(SoundEngine.Sfx.JUMP, 0.65f)
+            } else if (jumpsRemaining > 0) {
+                pvy = DOUBLE_JUMP_VEL
+                jumpBufferTimer = 0f
+                jumpsRemaining = 0
+                pMove = MoveId.FLIP_FWD
+                pMoveTime = 0f
+                spawnDustBurst(px, py + 0.04f, 8)
+                shockwaves.add(ShockwaveRing(px, py + 0.08f, 0f, 0.24f, 0.78f, 0xFFFFE57F))
+                sound.play(SoundEngine.Sfx.JUMP, 0.78f)
+            }
+        }
+
+        // Gravity & platform collision
+        val prevY = py
+        pvy += GRAVITY * dt
+        py += pvy * dt
+        px += pvx * dt
+
+        // World bounds (plus lock left edge inside Boss Arena!)
+        val leftWall = if (bossArenaLocked) currentLevel.lengthX - 12.2f else 0.8f
+        val rightWall = if (currentLevel.isBossLevel && !bossDefeated) currentLevel.lengthX - 1.4f else currentLevel.lengthX + 0.8f
+        px = px.coerceIn(leftWall, rightWall)
+
+        // Check Boss Arena trigger on Level 5
+        if (currentLevel.isBossLevel && !bossArenaLocked && !bossDefeated && px >= currentLevel.lengthX - 11.4f) {
+            bossArenaLocked = true
+            sound.play(SoundEngine.Sfx.ROUND_GONG, 0.85f)
+            spawnCallout(px + 2.5f, py + 2.6f, "BOSS FIGHT!", 0xFFFF5E42, 1.35f)
+            publishHud()
+        }
+
+        // Land on elevated platforms or ground (skipping over pit gaps!)
+        val landedY = findLandingSurface(px, prevY, py, pvy)
+        if (landedY != null) {
+            if (!pGrounded && pvy < -4.2f) {
+                pLandSquashTimer = 0.16f
+                spawnDustBurst(px, landedY + 0.04f, 7)
+            }
+            py = landedY
+            pvy = 0f
+            pGrounded = true
+            coyoteTimer = COYOTE_TIME
+            jumpsRemaining = 2
+            lastSafeX = px
+            lastSafeY = landedY
+            if (pMove == MoveId.JUMP || pMove == MoveId.FLIP_FWD || pMove == MoveId.AIR_SLASH || pMove == MoveId.FLYING_KICK) {
+                pMove = MoveId.IDLE
+                pMoveTime = 0f
+            }
+        } else {
+            if (pGrounded) {
+                pGrounded = false
+                coyoteTimer = COYOTE_TIME
+            }
+        }
+
+        // Check spike traps!
+        if (py <= 0.25f && spikeCooldown <= 0f && pInvulnTimer <= 0f) {
+            for (sp in currentLevel.spikes) {
+                if (px > sp.x + 0.15f && px < sp.x + sp.width - 0.15f) {
+                    applyDamageToPlayer(10f, knockDir = -pFacing, fromSpike = true)
+                    spikeCooldown = 0.9f
+                    pvy = 5.4f
+                    pGrounded = false
+                    break
+                }
+            }
+        }
+
+        // Pit fall recovery (deals 15 HP hazard dmg & returns Bheem safely to last ledge)
+        if (py < -3.8f) {
+            pHp = max(0f, pHp - 15f)
+            pFlashTimer = 0.2f
+            sound.play(SoundEngine.Sfx.HIT_HEAVY, 0.75f)
+            spawnCallout(lastSafeX, lastSafeY + 1.5f, "-15 FALL!", 0xFFFF5E42, 1.05f)
+            if (pHp <= 0f) {
+                triggerPlayerKo(-1f)
+            } else {
+                px = (lastSafeX - 0.8f).coerceAtLeast(1.0f)
+                py = lastSafeY + 0.4f
+                pvx = 0f
+                pvy = 0f
+                pInvulnTimer = 1.0f
+            }
+            publishHud()
+        }
+    }
+
+    private fun findLandingSurface(x: Float, prevY: Float, nextY: Float, vy: Float): Float? {
+        if (vy > 0f) return null
+        // Check elevated stone platforms first (one-way top landing)
+        for (plat in currentLevel.platforms) {
+            if (x >= plat.x - 0.28f && x <= plat.x + plat.width + 0.28f) {
+                if (prevY >= plat.y - 0.14f && nextY <= plat.y) {
+                    return plat.y
+                }
+            }
+        }
+        // Main ground surface (unless over a pit gap!)
+        val overPit = currentLevel.pits.any { x > it.startX + 0.15f && x < it.endX - 0.15f }
+        if (!overPit && nextY <= 0f) {
+            return 0f
+        }
+        return null
+    }
+
+    private fun surfaceYAt(x: Float, y: Float): Float? {
+        for (plat in currentLevel.platforms) {
+            if (x >= plat.x - 0.2f && x <= plat.x + plat.width + 0.2f && y >= plat.y - 0.2f) {
+                return plat.y
+            }
+        }
+        val overPit = currentLevel.pits.any { x > it.startX + 0.15f && x < it.endX - 0.15f }
+        return if (!overPit) 0f else null
+    }
+
+    private fun checkCollectibles() {
+        for (c in collectibles) {
+            if (c.collected) {
+                if (c.collectAnim < 1f) c.collectAnim = (c.collectAnim + FIXED_DT * 4f).coerceAtMost(1f)
+                continue
+            }
+            val dx = c.x - px
+            val dy = c.y - (py + 0.72f)
+            if (dx * dx + dy * dy <= PLAYER_PICKUP_RADIUS * PLAYER_PICKUP_RADIUS) {
+                c.collected = true
+                c.collectAnim = 0f
+                when (c.kind) {
+                    CollectibleKind.COIN -> {
+                        coinsCollected++
+                        prefs.totalCoins += 1
+                        score += 50
+                        spawnSparks(c.x, c.y, 7, 0xFFFFE042, heavy = false)
+                        spawnCallout(c.x, c.y + 0.45f, "+1", 0xFFFFE866, 0.85f)
+                        sound.play(SoundEngine.Sfx.COIN_PICKUP, 0.58f)
+                    }
+                    CollectibleKind.LADDOO -> {
+                        laddoosEaten++
+                        val prevHp = pHp
+                        pHp = min(pMaxHp, pHp + LADDOO_HEAL_HP)
+                        val gained = (pHp - prevHp).toInt()
+                        pHealGlowTimer = 0.75f
+                        pEnergy = min(100f, pEnergy + 22f)
+                        score += 150
+                        spawnSparks(c.x, c.y, 14, 0xFFFFA726, heavy = false)
+                        shockwaves.add(ShockwaveRing(px, py + 0.75f, 0f, 0.34f, 1.0f, 0xFF7BFF9B))
+                        val label = if (gained > 0) "+${gained} HP" else "+10 HP MAX"
+                        spawnCallout(c.x, c.y + 0.58f, label, 0xFF7BFF9B, 1.05f)
+                        sound.play(SoundEngine.Sfx.LADDOO_EAT, 0.78f)
+                        onHaptic(false)
+                    }
+                }
+                publishHud()
+            }
+        }
+    }
+
+    private fun checkPlayerAttackHits() {
+        val hero = selectedHero
+        val fistDmg = hero.fistDamage ?: BHEEM_FIST_DMG
+        val kickDmg = hero.kickDamage ?: BHEEM_KICK_DMG
+        val isKick = pMove == MoveId.KICK_1 || pMove == MoveId.KICK_2 || pMove == MoveId.SWEEP || pMove == MoveId.FLYING_KICK
+        val dmg = when {
+            pMove == MoveId.SHADOW_DASH -> max(15f, kickDmg * 2f)
+            isKick -> kickDmg
+            else -> fistDmg
+        }
+        val reach = if (pMove == MoveId.SHADOW_DASH) 2.2f else if (isKick) 1.95f else 1.72f
+
+        for (e in enemies) {
+            if (e.isKoDown || e.id in pAttackHitIds) continue
+            val dx = e.x - px
+            val inFront = dx * pFacing >= -0.35f && abs(dx) <= reach
+            val dy = abs((e.y + 0.9f) - (py + 0.65f))
+            if (inFront && dy <= 1.55f) {
+                pAttackHitIds.add(e.id)
+                val impactX = (px + e.x) * 0.5f
+                val impactY = e.y + 0.95f
+
+                // If enemy raised its guard block shield, absorb most damage & spark!
+                if (e.move == MoveId.BLOCK && pMove != MoveId.SHADOW_DASH && pMove != MoveId.PUNCH_3) {
+                    e.blockImpactTimer = 0.28f
+                    e.vx = pFacing * 2.8f
+                    spawnSparks(impactX, impactY, 12, 0xFF9DF2FF, heavy = false)
+                    shockwaves.add(ShockwaveRing(impactX, impactY, 0f, 0.22f, 0.85f, 0xFF9DF2FF))
+                    spawnCallout(e.x, e.y + 1.85f * e.bodyScale, "BLOCKED!", 0xFFBCEEFF, 0.95f)
+                    sound.play(SoundEngine.Sfx.BLOCK, 0.80f)
+                    onHaptic(false)
+                    continue
+                }
+
+                e.hp = max(0f, e.hp - dmg)
+                e.flashTimer = 0.14f
+                e.stunTimer = if (e.isBoss) 0.18f else 0.30f
+                e.vx = pFacing * (if (isKick || pMove == MoveId.SHADOW_DASH) 5.2f else 3.2f)
+                e.blockTimer = 0f
+                // Small chance Boss/Daanav braces to block next hit after recovery
+                if (!e.isKoDown && e.hp > 0f && rng.nextFloat() < (if (e.isBoss) 0.30f else 0.20f)) {
+                    e.blockTimer = 0.42f
+                }
+                pEnergy = min(100f, pEnergy + (if (isKick) 14f else 10f))
+                pCombo++
+                pComboResetTimer = 2.0f
+                score += dmg.toInt() * 10
+
+                val sparkCol = if (isKick) 0xFFFF9100 else 0xFFFFE57F
+                spawnSparks(impactX, impactY, if (isKick) 18 else 12, sparkCol, heavy = isKick)
+                shockwaves.add(ShockwaveRing(impactX, impactY, 0f, 0.24f, if (isKick) 1.0f else 0.7f, sparkCol))
+                spawnCallout(e.x, e.y + 1.9f * e.bodyScale, "-${dmg.toInt()}", sparkCol, if (isKick) 1.15f else 1.0f)
+
+                hitstopTimer = if (isKick) 0.052f else 0.036f
+                shakeMag = max(shakeMag, if (isKick) 8.5f else 5.5f)
+                sound.play(if (isKick) SoundEngine.Sfx.HIT_HEAVY else SoundEngine.Sfx.HIT_LIGHT, 0.85f)
+                onHaptic(isKick)
+
+                if (e.hp <= 0f) {
+                    // Dramatic K.O. launch -> ground bounce -> stay flat on the grass!
+                    e.isKoDown = true
+                    e.koFallProgress = 0f
+                    e.koHasBounced = false
+                    e.move = MoveId.KNOCKDOWN
+                    e.moveTime = 0f
+                    e.vx = pFacing * 6.4f
+                    e.vy = 5.4f
+                    e.grounded = false
+                    daanavsDefeated++
+                    score += if (e.isBoss) 2500 else 300
+                    spawnSparks(impactX, impactY, 26, 0xFFFF5E42, heavy = true)
+                    spawnCallout(e.x, e.y + 2.2f * e.bodyScale, if (e.isBoss) "BOSS K.O.!" else "K.O.!", 0xFFFFE042, 1.28f)
+                    sound.play(SoundEngine.Sfx.KO_BOOM, 0.92f)
+                    onHaptic(true)
+                    if (e.isBoss) {
+                        bossDefeated = true
+                        screenFlashAlpha = 0.42f
+                    }
+                }
+                publishHud()
+            }
+        }
+    }
+
+    private fun stepEnemy(e: AdventureEnemy, dt: Float) {
+        if (e.flashTimer > 0f) e.flashTimer = max(0f, e.flashTimer - dt)
+        if (e.blockImpactTimer > 0f) e.blockImpactTimer = max(0f, e.blockImpactTimer - dt)
+        if (e.landSquashTimer > 0f) e.landSquashTimer = max(0f, e.landSquashTimer - dt)
+        if (e.attackCooldown > 0f) e.attackCooldown = max(0f, e.attackCooldown - dt)
+        if (e.leapCooldown > 0f) e.leapCooldown = max(0f, e.leapCooldown - dt)
+        e.trailHp = if (e.trailHp > e.hp) max(e.hp, e.trailHp - 28f * dt) else e.hp
+
+        // Dramatic K.O. fall, bounce, and stay FLAT down on the ground!
+        if (e.isKoDown) {
+            e.deadTimer += dt
+            e.isRunning = false
+            e.koFallProgress = (e.koFallProgress + dt * 1.95f).coerceAtMost(1f)
+            if (!e.grounded || e.vy > 0f) {
+                e.vy += GRAVITY * dt
+                e.y += e.vy * dt
+            }
+            e.x += e.vx * dt
+            e.vx *= if (e.grounded) 0.84f else 0.992f
+            val floorY = surfaceYAt(e.x, e.y) ?: 0f
+            if (e.y <= floorY) {
+                e.y = floorY
+                if (!e.koHasBounced) {
+                    e.koHasBounced = true
+                    e.vy = 2.5f
+                    e.vx *= 0.4f
+                    e.grounded = false
+                    spawnDustBurst(e.x, e.y + 0.05f, 12)
+                    shakeMag = max(shakeMag, 8f)
+                } else {
+                    e.vy = 0f
+                    e.grounded = true
+                }
+            }
+            return
+        }
+
+        if (screen != AdventureScreenState.PLAYING) {
+            e.isRunning = false
+            return
+        }
+
+        e.moveTime += dt
+        if (e.stunTimer > 0f) {
+            e.stunTimer = max(0f, e.stunTimer - dt)
+            e.isRunning = false
+            e.x += e.vx * dt
+            e.vx *= 0.88f
+            e.move = MoveId.HIT_STUN_HIGH
+            return
+        }
+
+        // Guard block recovery window (queued after taking a hit)
+        if (e.blockTimer > 0f && e.grounded && !e.move.isAttack && e.move != MoveId.ROLL_FWD) {
+            e.blockTimer = max(0f, e.blockTimer - dt)
+            e.isRunning = false
+            e.move = MoveId.BLOCK
+            e.vx *= 0.78f
+            e.x += e.vx * dt
+            e.facing = if (px >= e.x) 1f else -1f
+            return
+        }
+
+        val dx = px - e.x
+        val dist = abs(dx)
+        val chaseRange = if (e.isBoss) 14.5f else 7.8f
+        val attackRange = if (e.isBoss) 8.4f else 2.45f
+
+        when {
+            e.move == MoveId.ROLL_FWD -> {
+                // Fast dashing lunge with dust trail (Boss & agile Daanav!)
+                e.isRunning = true
+                e.x += e.vx * dt
+                e.vx *= 0.96f
+                if (e.moveTime >= 0.34f) {
+                    e.move = if (e.grounded) MoveId.IDLE else MoveId.JUMP
+                    e.moveTime = 0f
+                    if (dist <= attackRange + 0.4f) {
+                        e.facing = if (px >= e.x) 1f else -1f
+                        e.move = MoveId.PUNCH_1
+                        e.attackHitDone = false
+                        e.vx = e.facing * 2.8f
+                        sound.play(SoundEngine.Sfx.WHOOSH_HEAVY, 0.62f)
+                    }
+                }
+            }
+            e.move.isAttack -> {
+                e.isRunning = false
+                // Track target direction through early wind-up so villain never swings away from its target
+                if (e.moveTime < 0.20f && abs(dx) > 0.08f) {
+                    e.facing = if (dx >= 0f) 1f else -1f
+                }
+                e.x += e.vx * dt
+                e.vx *= 0.91f
+                if (e.isBoss) {
+                    // Kirmada (9 ft tall) unleashes a target-locked blazing yellow LASER BEAM from his skull axe!
+                    if (!e.attackHitDone && e.moveTime >= 0.22f) {
+                        e.attackHitDone = true
+                        val bossBaseH = 2.15f * e.bodyScale
+                        val originX = e.x + e.facing * (bossBaseH * 0.85f)
+                        val originY = e.y + (bossBaseH * 0.777f) / 0.85f
+                        val playerMidY = if (pMove == MoveId.CROUCH) py + 0.48f else py + 0.88f
+
+                        // Lock beam aim straight from skull-axe tip directly onto Bheem's position!
+                        val closeRange = abs(px - e.x) <= bossBaseH * 0.95f && abs(py - e.y) <= 2.6f
+                        val aimDx = (px - originX).let { raw ->
+                            if (e.facing > 0f) raw.coerceAtLeast(0.8f) else raw.coerceAtMost(-0.8f)
+                        }
+                        val aimDy = (playerMidY - originY)
+                        val rayLen = kotlin.math.sqrt(aimDx * aimDx + aimDy * aimDy).coerceAtLeast(0.01f)
+                        val dirX = aimDx / rayLen
+                        val dirY = aimDy / rayLen
+                        val beamReach = (rayLen + 1.4f).coerceIn(2.4f, 10.5f)
+                        val endX = originX + dirX * beamReach
+                        val endY = (originY + dirY * beamReach).coerceAtLeast(0.18f)
+
+                        laserBeams.add(LaserBeamEffect(originX, originY, endX, endY, 0.42f, 0.42f, e.facing))
+                        spawnSparks(originX, originY, 16, 0xFFFFEA00, heavy = true)
+                        shockwaves.add(ShockwaveRing(originX, originY, 0f, 0.26f, 1.15f, 0xFFFFEA00))
+                        spawnCallout(originX, originY + 0.5f, "LASER!", 0xFFFFEA00, 1.02f)
+                        shakeMag = max(shakeMag, 9.5f)
+                        sound.play(SoundEngine.Sfx.SHADOW_DASH, 0.85f)
+
+                        // Exact point-to-segment laser hit check (+ close-range skull-axe cleave if Bheem is inside!)
+                        val segX = endX - originX
+                        val segY = endY - originY
+                        val segLenSq = (segX * segX + segY * segY).coerceAtLeast(0.0001f)
+                        val tProj = (((px - originX) * segX + (playerMidY - originY) * segY) / segLenSq).coerceIn(0f, 1f)
+                        val closestX = originX + segX * tProj
+                        val closestY = originY + segY * tProj
+                        val distToBeam = kotlin.math.hypot(px - closestX, playerMidY - closestY)
+                        if (closeRange || distToBeam <= 0.98f) {
+                            spawnSparks(px, playerMidY, 14, 0xFFFFEA00, heavy = true)
+                            applyDamageToPlayer(e.weaponDamage, knockDir = e.facing, fromSpike = false)
+                        }
+                    }
+                } else {
+                    // Daanav melee polearm strike — hits cleanly across its full drawn blade arc!
+                    if (!e.attackHitDone && e.moveTime >= 0.22f && e.moveTime <= 0.50f) {
+                        val inFrontOrClose = dx * e.facing >= -0.45f
+                        if (inFrontOrClose && dist <= 2.75f && abs(py - e.y) <= 1.85f) {
+                            e.attackHitDone = true
+                            applyDamageToPlayer(e.weaponDamage, knockDir = e.facing, fromSpike = false)
+                        }
+                    }
+                }
+                if (e.moveTime >= (if (e.isBoss) 0.72f else 0.66f)) {
+                    e.move = if (e.grounded) MoveId.IDLE else MoveId.JUMP
+                    e.moveTime = 0f
+                    e.attackCooldown = if (e.isBoss) 1.15f else 1.05f
+                }
+            }
+            dist < chaseRange && (!e.isBoss || bossArenaLocked) -> {
+                e.alertActive = true
+                e.facing = if (dx >= 0f) 1f else -1f
+
+                // Jump/leap move when player jumps above or mid-range ambush!
+                val shouldLeapToPlayer = e.grounded && e.leapCooldown <= 0f &&
+                    ((py - e.y > 0.95f && dist < 4.5f) || (dist in 3.2f..5.0f && rng.nextFloat() < (if (e.isBoss) 0.015f else 0.008f)))
+                val shouldDash = e.grounded && e.leapCooldown <= 0f && e.isBoss && dist in 4.2f..7.2f && rng.nextFloat() < 0.012f
+
+                when {
+                    shouldDash -> {
+                        e.move = MoveId.ROLL_FWD
+                        e.moveTime = 0f
+                        e.vx = e.facing * 8.6f
+                        e.leapCooldown = 2.6f
+                        spawnDustBurst(e.x, e.y + 0.05f, 8)
+                        sound.play(SoundEngine.Sfx.ROLL, 0.70f)
+                    }
+                    shouldLeapToPlayer -> {
+                        e.vy = if (e.isBoss) 9.8f else 8.6f
+                        e.vx = e.facing * (if (e.isBoss) 4.6f else 3.8f)
+                        e.grounded = false
+                        e.move = if (e.isBoss) MoveId.FLIP_FWD else MoveId.JUMP
+                        e.moveTime = 0f
+                        e.leapCooldown = if (e.isBoss) 2.2f else 3.0f
+                        spawnDustBurst(e.x, e.y + 0.05f, 6)
+                        sound.play(SoundEngine.Sfx.JUMP, 0.55f)
+                    }
+                    dist <= attackRange - 0.12f && e.attackCooldown <= 0f && e.grounded -> {
+                        e.move = if (rng.nextFloat() < 0.35f) MoveId.KICK_1 else MoveId.PUNCH_1
+                        e.moveTime = 0f
+                        e.attackHitDone = false
+                        e.vx = e.facing * 2.5f
+                        e.isRunning = false
+                        sound.play(SoundEngine.Sfx.WHOOSH_HEAVY, 0.55f)
+                    }
+                    dist > attackRange - 0.25f -> {
+                        val spd = if (e.isBoss) 3.55f else 2.75f
+                        e.vx = e.facing * spd
+                        e.x += e.vx * dt
+                        e.isRunning = true
+                        e.stridePhase += dt * (if (e.isBoss) 11.5f else 12.8f)
+                        if (e.grounded) e.move = MoveId.WALK_FWD
+                    }
+                    else -> {
+                        e.vx *= 0.78f
+                        e.isRunning = false
+                        if (e.grounded) e.move = MoveId.IDLE
+                    }
+                }
+            }
+            else -> {
+                // Calm patrol walk between patrolMinX and patrolMaxX
+                val spd = 1.2f
+                e.vx = e.facing * spd
+                e.x += e.vx * dt
+                e.isRunning = false
+                e.stridePhase += dt * 7.8f
+                if (e.grounded) e.move = MoveId.WALK_FWD
+                if (e.x <= e.patrolMinX) {
+                    e.x = e.patrolMinX
+                    e.facing = 1f
+                } else if (e.x >= e.patrolMaxX) {
+                    e.x = e.patrolMaxX
+                    e.facing = -1f
+                }
+            }
+        }
+
+        // Apply horizontal drift while airborne & gravity physics
+        if (!e.grounded) {
+            e.x += e.vx * dt * 0.75f
+            e.vy += GRAVITY * dt
+            e.y += e.vy * dt
+        }
+
+        // Keep enemies within patrol arena zone (don't fall into pit traps)
+        e.x = e.x.coerceIn(e.patrolMinX - 2.2f, (e.patrolMaxX + 2.2f).coerceAtMost(currentLevel.lengthX - 1.2f))
+        val floor = surfaceYAt(e.x, e.y)
+        if (floor != null && e.y <= floor && e.vy <= 0f) {
+            if (!e.grounded && e.vy < -3.6f) {
+                e.landSquashTimer = 0.16f
+                spawnDustBurst(e.x, floor + 0.04f, 6)
+            }
+            e.y = floor
+            e.vy = 0f
+            e.grounded = true
+            if (e.move == MoveId.JUMP || e.move == MoveId.FLIP_FWD) {
+                e.move = MoveId.IDLE
+                e.moveTime = 0f
+            }
+        }
+    }
+
+    private fun applyDamageToPlayer(dmg: Float, knockDir: Float, fromSpike: Boolean) {
+        if (pIsKoDown || pInvulnTimer > 0f) return
+
+        // Blocked by Bheem's shield!
+        if (!fromSpike && pMove == MoveId.BLOCK) {
+            pBlockImpactTimer = 0.28f
+            pBlockCounterTimer = 0.72f
+            pEnergy = min(100f, pEnergy + 12f)
+            pvx = knockDir * 3.4f
+            spawnSparks(px + pFacing * 0.45f, py + 0.85f, 14, 0xFF9DF2FF, heavy = false)
+            shockwaves.add(ShockwaveRing(px + pFacing * 0.45f, py + 0.85f, 0f, 0.24f, 0.9f, 0xFF9DF2FF))
+            spawnCallout(px, py + 1.45f, "BLOCK!", 0xFFBCEEFF, 0.98f)
+            sound.play(SoundEngine.Sfx.BLOCK, 0.85f)
+            onHaptic(false)
+            return
+        }
+
+        pHp = max(0f, pHp - dmg)
+        pFlashTimer = 0.16f
+        pStunTimer = 0.26f
+        pMove = MoveId.HIT_STUN_HIGH
+        pMoveTime = 0f
+        pvx = knockDir * 4.4f
+        pInvulnTimer = 0.42f
+        pCombo = 0
+        spawnSparks(px, py + 0.85f, 14, 0xFFFF5E42, heavy = true)
+        spawnCallout(px, py + 1.5f, "-${dmg.toInt()}", 0xFFFF5E42, 1.08f)
+        shakeMag = max(shakeMag, 9.5f)
+        sound.play(SoundEngine.Sfx.HIT_HEAVY, 0.82f)
+        onHaptic(true)
+
+        if (pHp <= 0f) {
+            triggerPlayerKo(knockDir)
+        }
+        publishHud()
+    }
+
+    private fun triggerPlayerKo(knockDir: Float) {
+        pIsKoDown = true
+        pKoFallProgress = 0f
+        pKoHasBounced = false
+        pMove = MoveId.KNOCKDOWN
+        pMoveTime = 0f
+        pvx = knockDir * 5.2f
+        pvy = 5.4f
+        pGrounded = false
+        koOverlayDelay = 0f
+        screenFlashAlpha = 0.4f
+        sound.play(SoundEngine.Sfx.KO_BOOM, 1f)
+    }
+
+    private fun completeLevel() {
+        val nextUnlock = (currentLevel.levelNumber + 1).coerceAtMost(KrishnaStageCatalog.levels.size)
+        if (nextUnlock > prefs.adventureUnlockedLevel) {
+            prefs.adventureUnlockedLevel = nextUnlock
+        }
+        sound.play(SoundEngine.Sfx.LEVEL_CLEAR, 0.92f)
+        screenFlashAlpha = 0.35f
+        screen = if (currentLevel.levelNumber >= KrishnaStageCatalog.levels.size) {
+            AdventureScreenState.STAGE_COMPLETE
+        } else {
+            AdventureScreenState.LEVEL_CLEAR
+        }
+        publishHud()
+    }
+
+    private fun spawnSparks(x: Float, y: Float, count: Int, colorHex: Long, heavy: Boolean) {
+        repeat(count) {
+            val ang = rng.nextFloat() * 2f * PI.toFloat()
+            val spd = 2.2f + rng.nextFloat() * (if (heavy) 7.2f else 4.8f)
+            particles.add(
+                Particle(
+                    x = x, y = y,
+                    vx = cos(ang) * spd, vy = sin(ang) * spd + 1.1f,
+                    life = 0.25f + rng.nextFloat() * 0.20f, maxLife = 0.45f,
+                    size = if (heavy) 0.045f + rng.nextFloat() * 0.03f else 0.032f + rng.nextFloat() * 0.02f,
+                    colorHex = if (it % 4 == 0) 0xFFFFFFFF else colorHex,
+                    kind = ParticleKind.SPARK
+                )
+            )
+        }
+    }
+
+    private fun spawnDustBurst(x: Float, y: Float, count: Int) {
+        repeat(count) {
+            particles.add(
+                Particle(
+                    x = x + (rng.nextFloat() * 0.5f - 0.25f),
+                    y = y + rng.nextFloat() * 0.08f,
+                    vx = (rng.nextFloat() * 2f - 1f) * 2.0f,
+                    vy = 0.4f + rng.nextFloat() * 1.1f,
+                    life = 0.32f + rng.nextFloat() * 0.24f,
+                    maxLife = 0.56f,
+                    size = 0.09f + rng.nextFloat() * 0.08f,
+                    colorHex = 0xFFE3D3B3,
+                    kind = ParticleKind.DUST
+                )
+            )
+        }
+    }
+
+    private fun spawnCallout(x: Float, y: Float, text: String, colorHex: Long, scale: Float) {
+        callouts.add(FloatingCallout(x, y, text, 0.72f, 0.72f, colorHex, scale))
+    }
+
+    private fun updateParticles(dt: Float) {
+        var i = particles.size - 1
+        while (i >= 0) {
+            val p = particles[i]
+            p.life -= dt
+            if (p.life <= 0f) particles.removeAt(i)
+            else {
+                p.x += p.vx * dt
+                p.y += p.vy * dt
+                if (p.kind == ParticleKind.SPARK) p.vy -= 14f * dt
+            }
+            i--
+        }
+    }
+
+    private fun updateAmbientLeaves(dt: Float) {
+        for (p in ambientLeaves) {
+            p.x += (p.vx + sin(worldTime * 1.8f + p.size * 70f) * 0.3f) * dt
+            p.y += p.vy * dt
+            if (p.y < -0.2f || p.x < -8f) {
+                p.x = camX + 9f + rng.nextFloat() * 4f
+                p.y = 3.6f + rng.nextFloat() * 3.0f
+            }
+        }
+    }
+
+    private fun updateShockwaves(dt: Float) {
+        var i = shockwaves.size - 1
+        while (i >= 0) {
+            val s = shockwaves[i]
+            s.life += dt
+            if (s.life >= s.maxLife) shockwaves.removeAt(i)
+            i--
+        }
+    }
+
+    private fun updateCallouts(dt: Float) {
+        var i = callouts.size - 1
+        while (i >= 0) {
+            val c = callouts[i]
+            c.life -= dt
+            c.y += 0.72f * dt
+            if (c.life <= 0f) callouts.removeAt(i)
+            i--
+        }
+    }
+
+    private fun updateLaserBeams(dt: Float) {
+        var i = laserBeams.size - 1
+        while (i >= 0) {
+            val b = laserBeams[i]
+            b.life -= dt
+            if (b.life <= 0f) laserBeams.removeAt(i)
+            i--
+        }
+    }
+
+    private fun buildSnapshot(): AdventureHudSnapshot {
+        val hero = selectedHero
+        val safeMaxHp = pMaxHp.coerceAtLeast(1f)
+        val boss = enemies.firstOrNull { it.isBoss }
+        return AdventureHudSnapshot(
+            screen = screen,
+            stageName = STAGE_NAME_KRISHNA,
+            selectedHeroId = hero.id,
+            heroName = hero.name,
+            heroPortraitRes = hero.portraitRes,
+            unlockedHeroIds = prefs.unlockedHeroIds,
+            levelNumber = currentLevel.levelNumber,
+            levelTitle = currentLevel.title,
+            levelSubtitle = currentLevel.subtitle,
+            unlockedLevel = prefs.adventureUnlockedLevel,
+            arena = currentLevel.arena,
+            hpCurrent = kotlin.math.ceil(pHp).toInt().coerceAtLeast(0),
+            hpMax = safeMaxHp.toInt(),
+            hpRatio = (pHp / safeMaxHp).coerceIn(0f, 1f),
+            trailHpRatio = (pTrailHp / safeMaxHp).coerceIn(0f, 1f),
+            energyRatio = (pEnergy / 100f).coerceIn(0f, 1f),
+            coinsCollected = coinsCollected,
+            levelTotalCoins = levelTotalCoins,
+            totalSavedCoins = prefs.totalCoins,
+            burstStartOwned = prefs.burstStartOwned,
+            shieldStartOwned = prefs.shieldStartOwned,
+            laddoosEaten = laddoosEaten,
+            daanavsDefeated = daanavsDefeated,
+            daanavsTotal = enemies.size,
+            progressRatio = (px / currentLevel.lengthX).coerceIn(0f, 1f),
+            comboCount = pCombo,
+            score = score,
+            isBossLevel = currentLevel.isBossLevel,
+            bossActive = bossArenaLocked && boss != null && !boss.isKoDown,
+            bossName = boss?.name ?: "KIRMADA",
+            bossHpCurrent = kotlin.math.ceil(boss?.hp ?: 0f).toInt().coerceAtLeast(0),
+            bossHpMax = (boss?.maxHp ?: KIRMADA_MAX_HP).toInt(),
+            bossHpRatio = if (boss != null && boss.maxHp > 0f) (boss.hp / boss.maxHp).coerceIn(0f, 1f) else 0f,
+            bossDefeated = bossDefeated,
+            soundEnabled = prefs.soundEnabled,
+            hapticsEnabled = prefs.hapticsEnabled
+        )
+    }
+
+    private fun publishHud() {
+        _hudState.value = buildSnapshot()
+    }
+}
