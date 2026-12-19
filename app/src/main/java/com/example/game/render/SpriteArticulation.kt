@@ -80,69 +80,69 @@ object SpriteRigCatalog {
     )
 
     val CHUTKI = SpriteLegRig(
-        hipYFraction = 0.75f,
+        hipYFraction = 0.78f,
         legSplitXFraction = 0.50f,
         upperKeepLeftXFraction = 0f,
         strideDeg = 18f,
         liftFraction = 0.075f,
         upperOverlapY = 0.055f,
         legOverlapX = 0.045f,
-        hipOffsetX = 0.09f
+        hipOffsetX = 0.10f
     )
 
     val KALIYA = SpriteLegRig(
-        hipYFraction = 0.67f,
-        legSplitXFraction = 0.49f,
+        hipYFraction = 0.72f,
+        legSplitXFraction = 0.48f,
         upperKeepLeftXFraction = 0f,
         strideDeg = 20f,
         liftFraction = 0.085f,
+        upperOverlapY = 0.06f,
+        legOverlapX = 0.05f,
+        hipOffsetX = 0.12f
+    )
+
+    val SOLDIER = SpriteLegRig(
+        hipYFraction = 0.73f,
+        legSplitXFraction = 0.57f,
+        // Keeps Soldier's tall vertical spear shaft attached while both legs stride!
+        upperKeepLeftXFraction = 0.14f,
+        strideDeg = 20f,
+        liftFraction = 0.08f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.11f
+    )
+
+    val DHOLU_BHOLU = SpriteLegRig(
+        hipYFraction = 0.68f,
+        legSplitXFraction = 0.49f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 16f,
+        liftFraction = 0.085f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.03f,
+        hipOffsetX = 0.21f
+    )
+
+    val RAJU = SpriteLegRig(
+        hipYFraction = 0.72f,
+        legSplitXFraction = 0.47f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 22f,
+        liftFraction = 0.09f,
         upperOverlapY = 0.06f,
         legOverlapX = 0.05f,
         hipOffsetX = 0.11f
     )
 
-    val SOLDIER = SpriteLegRig(
-        hipYFraction = 0.78f,
-        legSplitXFraction = 0.56f,
-        // Keeps Soldier's tall vertical spear shaft attached while both legs stride!
-        upperKeepLeftXFraction = 0.42f,
-        strideDeg = 20f,
-        liftFraction = 0.08f,
-        upperOverlapY = 0.05f,
-        legOverlapX = 0.04f,
-        hipOffsetX = 0.09f
-    )
-
-    val DHOLU_BHOLU = SpriteLegRig(
-        hipYFraction = 0.73f,
-        legSplitXFraction = 0.50f,
-        upperKeepLeftXFraction = 0f,
-        strideDeg = 16f,
-        liftFraction = 0.085f,
-        upperOverlapY = 0.055f,
-        legOverlapX = 0.04f,
-        hipOffsetX = 0.16f
-    )
-
-    val RAJU = SpriteLegRig(
-        hipYFraction = 0.72f,
-        legSplitXFraction = 0.50f,
-        upperKeepLeftXFraction = 0f,
-        strideDeg = 22f,
-        liftFraction = 0.09f,
-        upperOverlapY = 0.06f,
-        legOverlapX = 0.05f,
-        hipOffsetX = 0.10f
-    )
-
     val JAGGU = SpriteLegRig(
-        hipYFraction = 0.71f,
+        hipYFraction = 0.77f,
         legSplitXFraction = 0.51f,
         upperKeepLeftXFraction = 0f,
         strideDeg = 22f,
         liftFraction = 0.09f,
         upperOverlapY = 0.055f,
-        legOverlapX = 0.05f,
+        legOverlapX = 0.045f,
         hipOffsetX = 0.09f
     )
 
