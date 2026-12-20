@@ -488,6 +488,7 @@ fun AdventureStageSelectOverlay(
                             STAGE_ID_PETRA -> Color(0xFFD4A359)
                             STAGE_ID_MAYANAGARI -> Color(0xFFE040FB)
                             STAGE_ID_SHAOLIN -> Color(0xFFFFB74D)
+                            STAGE_ID_KATHMANDU -> Color(0xFF90CAF9)
                             else -> Color(0xFFFFD84D)
                         }
                         StageCarouselCard(
@@ -807,19 +808,24 @@ fun AdventureLevelSelectOverlay(
                     val isPetraStage = hud.stageId == STAGE_ID_PETRA
                     val isMayanagariStage = hud.stageId == STAGE_ID_MAYANAGARI
                     val isShaolinStage = hud.stageId == STAGE_ID_SHAOLIN
+                    val isKathmanduStage = hud.stageId == STAGE_ID_KATHMANDU
                     val isKytoBoss = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.KYTO }
                     val isPetraBoss = chosenDef.isBossLevel && isPetraStage
                     val isShaolinBoss = chosenDef.isBossLevel && isShaolinStage
+                    val isKathmanduBoss = chosenDef.isBossLevel && isKathmanduStage
                     val isDualMayanagariBoss = isMayanagariStage && chosenDef.isBossLevel
-                    val isSoulBoss = !isAlienStage && !isPetraStage && !isMayanagariStage && !isShaolinStage && chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.KIRMADA_SOUL }
+                    val isSoulBoss = !isAlienStage && !isPetraStage && !isMayanagariStage && !isShaolinStage && !isKathmanduStage && chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.KIRMADA_SOUL }
                     val isKalaHathBoss = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.KALA_HATH }
                     val isKaifuBoss = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.KAIFU }
+                    val isAgnamaanBoss = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.AGNAMAAN }
                     OutlinedArcadeText(
                         text = when {
                             isDualMayanagariBoss -> "LVL 20 • DUAL BOSS: MAYANDRI & KIRMADA"
+                            isAgnamaanBoss -> "LVL 20 • FINAL BOSS: AGNAMAAN"
                             isKaifuBoss -> "LVL 20 • FINAL BOSS: KAIFU"
                             isKalaHathBoss -> "LVL 20 • FINAL BOSS: KALA HATH"
                             isKytoBoss -> "LVL 20 • FINAL BOSS: KYTO"
+                            isKathmanduBoss -> "LVL 20 • FINAL BOSS: KATHMANDU BOSS"
                             isPetraBoss -> "LVL 20 • FINAL BOSS: PETRA BOSS ARENA"
                             isShaolinBoss -> "LVL 20 • FINAL BOSS: SHAOLIN BOSS ARENA"
                             isSoulBoss -> "LVL 20 • FINAL BOSS: KIRMADA (SOUL)"
@@ -829,8 +835,10 @@ fun AdventureLevelSelectOverlay(
                         fontSize = 15.sp,
                         fillColor = when {
                             isDualMayanagariBoss -> Color(0xFFF3B5FF)
+                            isAgnamaanBoss -> Color(0xFFFF8A80)
                             isKaifuBoss -> Color(0xFFFF8A65)
                             isKytoBoss -> Color(0xFFB9F6CA)
+                            isKathmanduBoss -> Color(0xFFBBDEFB)
                             isPetraBoss || isShaolinBoss -> Color(0xFFFFE0B2)
                             isSoulBoss -> Color(0xFFE1BEE7)
                             chosenDef.isBossLevel -> Color(0xFFFFB4A2)
@@ -842,9 +850,14 @@ fun AdventureLevelSelectOverlay(
                     val hasBazir = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.BAZIR }
                     val hasKaifuSoldiers = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.KAIFU_SOLDIER }
                     val hasMaskedSoldiers = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.MASKED_SOLDIER }
+                    val hasLeopards = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.LEOPARD }
+                    val hasChefLeopards = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.CHEF_LEOPARD }
                     val hasZombies = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.ZOMBIE }
                     val hasDaanavs = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.DAANAV }
                     val enemyPlural = when {
+                        hasLeopards && hasChefLeopards -> "Leopards & Chef Leopards"
+                        hasChefLeopards -> "Chef Leopards"
+                        hasLeopards -> "Leopards"
                         hasKaifuSoldiers && hasMaskedSoldiers -> "Kaifu's & Masked Soldiers"
                         hasMaskedSoldiers -> "Masked Soldiers"
                         hasKaifuSoldiers -> "Kaifu's Soldiers"
@@ -859,9 +872,11 @@ fun AdventureLevelSelectOverlay(
                     Text(
                         text = when {
                             isDualMayanagariBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Mayandri (500 HP) & Kirmada (500 HP)"
+                            isAgnamaanBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Agnamaan (500 HP • Claws)"
                             isKaifuBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kaifu (500 HP • Punch & Kick)"
                             isKalaHathBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kala Hath (500 HP • Sword & Fists)"
                             isKytoBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kyto (500 HP • Triple Gun)"
+                            isKathmanduBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kathmandu Boss (500 HP)"
                             isPetraBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Petra Boss Arena (500 HP)"
                             isShaolinBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Shaolin Boss Arena (500 HP)"
                             isSoulBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kirmada (Soul) (500 HP)"
@@ -1028,8 +1043,10 @@ private fun ProgressiveLevelTile(
                     text = when {
                         hasMayandri && hasKirmada -> "DUAL BOSS"
                         hasMayandri -> "MAYANDRI"
+                        lvl.enemySpawns.any { it.enemyKind == EnemyKind.AGNAMAAN } -> "AGNAMAAN"
                         lvl.enemySpawns.any { it.enemyKind == EnemyKind.KAIFU } -> "KAIFU"
                         lvl.enemySpawns.any { it.enemyKind == EnemyKind.KALA_HATH } -> "KALA HATH"
+                        lvl.enemySpawns.firstOrNull { it.isBoss }?.name == "KATHMANDU BOSS" -> "NEPAL BOSS"
                         lvl.enemySpawns.firstOrNull { it.isBoss }?.name == "SHAOLIN BOSS" -> "SHAOLIN BOSS"
                         lvl.enemySpawns.firstOrNull { it.isBoss }?.name == "PETRA BOSS" -> "PETRA BOSS"
                         lvl.enemySpawns.any { it.enemyKind == EnemyKind.KYTO } -> "KYTO"
@@ -1450,6 +1467,15 @@ private fun CharacterModalContent(
                     RosterChip("KAIFU", "6 ft • 500HP • 50D", R.drawable.sprite_kaifu_stance, Color(0xFFD32F2F), Modifier.width(114.dp))
                 }
                 item {
+                    RosterChip("LEOPARD", "5 ft • 100HP • 20D", R.drawable.sprite_leopard_stance, Color(0xFF90CAF9), Modifier.width(114.dp))
+                }
+                item {
+                    RosterChip("CHEF LEOPARD", "5 ft • 100HP • 20W", R.drawable.sprite_chef_leopard_stance, Color(0xFFFFCA28), Modifier.width(118.dp))
+                }
+                item {
+                    RosterChip("AGNAMAAN", "6.5ft • 500HP • Claws", R.drawable.sprite_agnamaan_stance, Color(0xFFD50000), Modifier.width(118.dp))
+                }
+                item {
                     RosterChip("KIRMADA SOUL", "6.5ft • 500HP • 50D", R.drawable.sprite_kirmada_soul_stance, Color(0xFFCE93D8), Modifier.width(114.dp))
                 }
                 item {
@@ -1810,7 +1836,7 @@ private fun SettingsModalContent(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Default.MusicNote, contentDescription = "Pick Song", tint = Color.White, modifier = Modifier.size(19.dp))
                     OutlinedArcadeText(
-                        text = if (customMusicName.isNullOrBlank()) "CUSTOM SONG" else customMusicName.take(18),
+                        text = if (customMusicName.isNullOrBlank()) "BHEEM THEME" else customMusicName.take(18),
                         fontSize = 12.sp,
                         strokeWidth = 4.5f
                     )

@@ -32,7 +32,8 @@ enum class ArenaId(
     PATLIPUTRA("Patliputra Graveyard", R.drawable.img_bg_patliputra_1797774764367, 0xFFB0E2DC, 0xFF64D8CB, false, 0.82f),
     PETRA("Petra Desert", R.drawable.img_bg_petra_1797774765998, 0xFFFFDFB0, 0xFFFF9800, false, 0.82f),
     MAYANAGARI("Mayanagari", R.drawable.img_bg_mayanagari_1797774764656, 0xFFFF9CE8, 0xFFE040FB, true, 0.82f),
-    SHAOLIN("Shaolin Village", R.drawable.img_bg_shaolin_1797774765809, 0xFFFFE6C2, 0xFF66BB6A, false, 0.82f)
+    SHAOLIN("Shaolin Village", R.drawable.img_bg_shaolin_1797774765809, 0xFFFFE6C2, 0xFF66BB6A, false, 0.82f),
+    KATHMANDU("Kathmandu Nepal", R.drawable.img_bg_kathmandu_1797782025937, 0xFFD9ECFF, 0xFF42A5F5, false, 0.82f)
 }
 
 enum class Difficulty(
@@ -727,11 +728,83 @@ val DojoOpponents = listOf(
         portraitRes = R.drawable.sprite_kaifu_stance,
         tintHex = null
     ),
-    OpponentProfile(16, "KENSHI", "Crimson Fist", WeaponType.FISTS, HeadgearStyle.HEADBAND, ArenaId.CLIFF, 1.07f, 0xFFFF5E42, heightFeet = 5.8f, maxHp = 140f),
-    OpponentProfile(17, "YUKI", "Storm Striker", WeaponType.FISTS, HeadgearStyle.TOP_KNOT, ArenaId.STORM, 1.04f, 0xFF45D9E8, heightFeet = 5.6f, maxHp = 165f, tintHex = 0xFF9DE6FF),
-    OpponentProfile(18, "KURO", "Jade Fang", WeaponType.FISTS, HeadgearStyle.NINJA_HOOD, ArenaId.BAMBOO, 1.06f, 0xFF5EE8A8, heightFeet = 5.7f, maxHp = 180f, tintHex = 0xFFA5F0C5),
-    OpponentProfile(19, "RYUJI", "Flame Ronin", WeaponType.FISTS, HeadgearStyle.RONIN_HAT, ArenaId.CRIMSON, 1.09f, 0xFFFF8844, heightFeet = 5.9f, maxHp = 195f, tintHex = 0xFFFFBFA0),
-    OpponentProfile(20, "SHOGUN", "Golden Titan", WeaponType.FISTS, HeadgearStyle.KABUTO_HORNS, ArenaId.CLIFF, 1.17f, 0xFFFFD523, heightFeet = 6.3f, maxHp = 220f, tintHex = 0xFFFFE59D)
+    OpponentProfile(
+        index = 16,
+        name = "LEOPARD",
+        title = "Snow Leopard",
+        weapon = WeaponType.FISTS,
+        headgear = HeadgearStyle.TOP_KNOT,
+        arena = ArenaId.KATHMANDU,
+        bodyScale = 0.925f,
+        accentHex = 0xFF90CAF9,
+        style = CharacterStyle.RIVAL,
+        heightFeet = 5.0f,
+        stanceBodyFraction = 1.0f,
+        maxHp = 100f,
+        fistDamage = 20f,
+        kickDamage = 20f,
+        weaponDamage = 20f,
+        locksStats = true,
+        spriteFacesRight = false,
+        stanceSpriteRes = R.drawable.sprite_leopard_stance,
+        punchSpriteRes = R.drawable.sprite_leopard_stance,
+        kickSpriteRes = R.drawable.sprite_leopard_stance,
+        portraitRes = R.drawable.sprite_leopard_stance,
+        tintHex = null
+    ),
+    OpponentProfile(
+        index = 17,
+        name = "CHEF LEOPARD",
+        title = "Sickle Chief",
+        weapon = WeaponType.KATANA,
+        headgear = HeadgearStyle.NINJA_HOOD,
+        arena = ArenaId.KATHMANDU,
+        bodyScale = 0.925f,
+        accentHex = 0xFFFFCA28,
+        style = CharacterStyle.RIVAL,
+        heightFeet = 5.0f,
+        stanceBodyFraction = 1.0f,
+        maxHp = 100f,
+        fistDamage = 20f,
+        kickDamage = 20f,
+        weaponDamage = 20f,
+        locksStats = true,
+        spriteFacesRight = false,
+        stanceSpriteRes = R.drawable.sprite_chef_leopard_stance,
+        punchSpriteRes = R.drawable.sprite_chef_leopard_stance,
+        kickSpriteRes = R.drawable.sprite_chef_leopard_stance,
+        portraitRes = R.drawable.sprite_chef_leopard_stance,
+        tintHex = null
+    ),
+    OpponentProfile(
+        index = 18,
+        name = "AGNAMAAN",
+        title = "Kathmandu Boss",
+        weapon = WeaponType.FISTS,
+        headgear = HeadgearStyle.TOP_KNOT,
+        arena = ArenaId.KATHMANDU,
+        bodyScale = 1.2025f,
+        accentHex = 0xFFD50000,
+        style = CharacterStyle.RIVAL,
+        heightFeet = 6.5f,
+        stanceBodyFraction = 1.0f,
+        maxHp = 500f,
+        fistDamage = 50f,
+        kickDamage = 50f,
+        weaponDamage = 50f,
+        locksStats = true,
+        spriteFacesRight = false,
+        stanceSpriteRes = R.drawable.sprite_agnamaan_stance,
+        punchSpriteRes = R.drawable.sprite_agnamaan_stance,
+        kickSpriteRes = R.drawable.sprite_agnamaan_stance,
+        portraitRes = R.drawable.sprite_agnamaan_stance,
+        tintHex = null
+    ),
+    OpponentProfile(19, "KENSHI", "Crimson Fist", WeaponType.FISTS, HeadgearStyle.HEADBAND, ArenaId.CLIFF, 1.07f, 0xFFFF5E42, heightFeet = 5.8f, maxHp = 140f),
+    OpponentProfile(20, "YUKI", "Storm Striker", WeaponType.FISTS, HeadgearStyle.TOP_KNOT, ArenaId.STORM, 1.04f, 0xFF45D9E8, heightFeet = 5.6f, maxHp = 165f, tintHex = 0xFF9DE6FF),
+    OpponentProfile(21, "KURO", "Jade Fang", WeaponType.FISTS, HeadgearStyle.NINJA_HOOD, ArenaId.BAMBOO, 1.06f, 0xFF5EE8A8, heightFeet = 5.7f, maxHp = 180f, tintHex = 0xFFA5F0C5),
+    OpponentProfile(22, "RYUJI", "Flame Ronin", WeaponType.FISTS, HeadgearStyle.RONIN_HAT, ArenaId.CRIMSON, 1.09f, 0xFFFF8844, heightFeet = 5.9f, maxHp = 195f, tintHex = 0xFFFFBFA0),
+    OpponentProfile(23, "SHOGUN", "Golden Titan", WeaponType.FISTS, HeadgearStyle.KABUTO_HORNS, ArenaId.CLIFF, 1.17f, 0xFFFFD523, heightFeet = 6.3f, maxHp = 220f, tintHex = 0xFFFFE59D)
 )
 
 enum class MoveId(val isAttack: Boolean, val isAerial: Boolean = false) {

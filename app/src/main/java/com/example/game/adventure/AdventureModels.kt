@@ -15,6 +15,8 @@ const val STAGE_ID_MAYANAGARI = "mayanagari"
 const val STAGE_NAME_MAYANAGARI = "Chhota Bheem aur Krishna in Mayanagari"
 const val STAGE_ID_SHAOLIN = "shaolin"
 const val STAGE_NAME_SHAOLIN = "Chhota Bheem Master Of Shaolin"
+const val STAGE_ID_KATHMANDU = "kathmandu"
+const val STAGE_NAME_KATHMANDU = "Chhota Bheem Dholakpur to Kathmandu"
 const val LADDOO_HEAL_HP = 10f
 const val BHEEM_HEIGHT_FEET = 4.0f
 const val BHEEM_BODY_SCALE = 0.74f
@@ -93,6 +95,23 @@ const val KAIFU_BODY_SCALE = 1.11f
 const val KAIFU_STANCE_BODY_FRACTION = 1.0f
 const val KAIFU_MAX_HP = 500f
 const val KAIFU_HIT_DMG = 50f
+const val LEOPARD_HEIGHT_FEET = 5.0f
+const val LEOPARD_BODY_SCALE = 0.925f
+const val LEOPARD_STANCE_BODY_FRACTION = 1.0f
+const val LEOPARD_MAX_HP = 100f
+const val LEOPARD_HIT_DMG = 20f
+const val CHEF_LEOPARD_HEIGHT_FEET = 5.0f
+const val CHEF_LEOPARD_BODY_SCALE = 0.925f
+const val CHEF_LEOPARD_STANCE_BODY_FRACTION = 1.0f
+const val CHEF_LEOPARD_MAX_HP = 100f
+const val CHEF_LEOPARD_HIT_DMG = 20f
+const val KATHMANDU_BOSS_MAX_HP = 500f
+const val KATHMANDU_BOSS_HIT_DMG = 50f
+const val AGNAMAAN_HEIGHT_FEET = 6.5f
+const val AGNAMAAN_BODY_SCALE = 1.2025f
+const val AGNAMAAN_STANCE_BODY_FRACTION = 1.0f
+const val AGNAMAAN_MAX_HP = 500f
+const val AGNAMAAN_HIT_DMG = 50f
 
 enum class EnemyKind {
     DAANAV,
@@ -109,6 +128,9 @@ enum class EnemyKind {
     KAIFU_SOLDIER,
     MASKED_SOLDIER,
     KAIFU,
+    LEOPARD,
+    CHEF_LEOPARD,
+    AGNAMAAN,
     KIRMADA_SOUL,
     KIRMADA
 }
@@ -1424,6 +1446,184 @@ object ShaolinStageCatalog {
     val levels: List<AdventureLevelDef> = (1..20).map { buildProgressiveLevel(it) }
 }
 
+/**
+ * 20-level progressive Stage 7: "Chhota Bheem Dholakpur to Kathmandu".
+ * Himalayan Nepal mountain path featuring 5 ft unarmed Leopards and sickle-wielding Chef Leopards.
+ * Level 20 includes a 500 HP Kathmandu Boss placeholder ready to swap when the boss sprite arrives.
+ */
+object KathmanduStageCatalog {
+
+    private fun coinArc(startX: Float, baseY: Float, peakExtraY: Float, count: Int, spacing: Float): List<CollectibleSpawn> {
+        if (count <= 1) return listOf(CollectibleSpawn(startX, baseY + peakExtraY, CollectibleKind.COIN))
+        return List(count) { i ->
+            val t = i.toFloat() / (count - 1).toFloat()
+            val arc = 4f * t * (1f - t)
+            CollectibleSpawn(
+                x = startX + i * spacing,
+                y = baseY + peakExtraY * arc,
+                kind = CollectibleKind.COIN
+            )
+        }
+    }
+
+    private fun coinLine(startX: Float, y: Float, count: Int, spacing: Float = 1.05f): List<CollectibleSpawn> =
+        List(count) { i -> CollectibleSpawn(startX + i * spacing, y, CollectibleKind.COIN) }
+
+    private val levelTitles = listOf(
+        "KATHMANDU GATEWAY", "HIMALAYAN PASS", "STUPA STEPS", "PRAYER BRIDGE", "SNOW RIDGE",
+        "PAGODA SQUARE", "YAK TRAIL", "CLOUD VALLEY", "MOUNTAIN SHRINE", "DURBAR COURTYARD",
+        "ICE CLIFFS", "TEMPLE BELLS", "FLAG TERRACE", "LEOPARD LAIR", "HIGH MONASTERY",
+        "ALPINE FOREST", "MISTY OVERLOOK", "GOLDEN SPIRE", "SUMMIT PATH", "KATHMANDU BOSS ARENA"
+    )
+
+    private fun spawnKathmanduEnemy(x: Float, patrolRange: Float, slotIndex: Int): EnemySpawn {
+        val isChef = (slotIndex % 2 == 1)
+        return EnemySpawn(
+            x = x,
+            patrolRange = patrolRange,
+            name = if (isChef) "CHEF LEOPARD" else "LEOPARD",
+            hp = if (isChef) CHEF_LEOPARD_MAX_HP else LEOPARD_MAX_HP,
+            enemyKind = if (isChef) EnemyKind.CHEF_LEOPARD else EnemyKind.LEOPARD
+        )
+    }
+
+    private fun buildProgressiveLevel(lvl: Int): AdventureLevelDef {
+        val isBoss = (lvl == 20)
+        val lengthX = 126f + (lvl - 1) * 10.5f
+        val arena = ArenaId.KATHMANDU
+
+        val platforms = ArrayList<PlatformDef>()
+        val pits = ArrayList<PitGap>()
+        val spikes = ArrayList<SpikeTrap>()
+        val enemies = ArrayList<EnemySpawn>()
+        val collectibles = ArrayList<CollectibleSpawn>()
+
+        val routeEnd = if (isBoss) lengthX - 22f else lengthX - 6.0f
+        val chunkCount = ((routeEnd - 6.0f) / 7.2f).toInt().coerceAtLeast(4)
+        val chunkSpan = (routeEnd - 6.0f) / chunkCount
+
+        val maxPits = (2 + (lvl - 1) / 2).coerceAtMost(14)
+        val maxSpikes = (2 + (lvl - 1) / 2).coerceAtMost(16)
+        val targetEnemies = if (isBoss) 18 else (9 + (lvl - 1)).coerceIn(9, 28)
+        val pitWidth = (2.35f + (lvl - 1) * 0.05f).coerceAtMost(3.3f)
+        val spikeWidth = (0.95f + (lvl - 1) * 0.012f).coerceAtMost(1.22f)
+
+        var pitsPlaced = 0
+        var spikesPlaced = 0
+        var enemiesPlaced = 0
+
+        for (i in 0 until chunkCount) {
+            val baseX = 6.0f + i * chunkSpan
+            val midX = baseX + chunkSpan * 0.5f
+
+            val mod = (i + lvl + 6) % 4
+            when {
+                mod == 1 && pitsPlaced < maxPits && i > 0 && i < chunkCount - 1 -> {
+                    val pStart = midX - pitWidth * 0.5f
+                    val pEnd = pStart + pitWidth
+                    pits.add(PitGap(pStart, pEnd))
+                    pitsPlaced++
+                    collectibles.addAll(coinArc(pStart - 0.5f, 1.38f, 1.9f, 5, (pitWidth + 1.0f) / 4f))
+                    if (lvl >= 5 && pitsPlaced % 2 == 0) {
+                        platforms.add(PlatformDef(x = pStart - 0.2f, y = 2.08f, width = 2.5f))
+                    }
+                }
+                mod == 2 && spikesPlaced < maxSpikes && i > 0 -> {
+                    spikes.add(SpikeTrap(x = midX - spikeWidth * 0.5f, width = spikeWidth))
+                    spikesPlaced++
+                    if (i % 2 == 0) {
+                        platforms.add(PlatformDef(x = baseX + 0.8f, y = 1.92f, width = 3.1f))
+                        collectibles.add(CollectibleSpawn(baseX + 2.35f, 2.62f, CollectibleKind.LADDOO))
+                    }
+                    if (enemiesPlaced < targetEnemies) {
+                        enemies.add(spawnKathmanduEnemy((midX + 2.3f).coerceAtMost(routeEnd - 1.5f), 2.4f, enemiesPlaced + lvl))
+                        enemiesPlaced++
+                    }
+                }
+                else -> {
+                    val platY = 1.74f + ((i + lvl) % 3) * 0.26f
+                    val platW = (3.25f - (lvl / 12f) * 0.5f).coerceAtLeast(2.55f)
+                    platforms.add(PlatformDef(x = baseX + 0.9f, y = platY, width = platW))
+                    if (i % 2 == 0) {
+                        collectibles.addAll(coinLine(baseX + 1.15f, platY + 0.72f, 4, 0.82f))
+                    } else {
+                        collectibles.add(CollectibleSpawn(baseX + 0.9f + platW * 0.5f, platY + 0.78f, CollectibleKind.LADDOO))
+                    }
+                    if (enemiesPlaced < targetEnemies) {
+                        val patrol = (2.1f + (lvl * 0.06f)).coerceAtMost(3.2f)
+                        enemies.add(spawnKathmanduEnemy(midX + 0.8f, patrol, enemiesPlaced + lvl))
+                        enemiesPlaced++
+                    }
+                }
+            }
+        }
+
+        var fillIdx = 0
+        while (enemiesPlaced < targetEnemies && fillIdx < chunkCount) {
+            val candX = 9.0f + fillIdx * (chunkSpan * 0.90f)
+            val safeFromPit = pits.none { candX in (it.startX - 1.2f)..(it.endX + 1.2f) }
+            val safeFromOther = enemies.none { kotlin.math.abs(candX - it.x) < 2.5f }
+            if (candX < routeEnd - 1.5f && safeFromPit && safeFromOther) {
+                enemies.add(spawnKathmanduEnemy(candX, 2.4f, enemiesPlaced + lvl))
+                enemiesPlaced++
+            }
+            fillIdx++
+        }
+
+        if (collectibles.count { it.kind == CollectibleKind.LADDOO } < 2) {
+            collectibles.add(CollectibleSpawn(lengthX * 0.35f, 0.82f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(lengthX * 0.72f, 0.82f, CollectibleKind.LADDOO))
+        }
+
+        if (isBoss) {
+            val arenaStart = lengthX - 19.5f
+            platforms.add(PlatformDef(x = arenaStart + 1.5f, y = 2.25f, width = 3.0f))
+            platforms.add(PlatformDef(x = lengthX - 6.8f, y = 2.25f, width = 3.0f))
+            collectibles.add(CollectibleSpawn(arenaStart + 3.0f, 3.05f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(lengthX - 5.3f, 3.05f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(arenaStart + 7.5f, 0.90f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(lengthX - 10.5f, 0.90f, CollectibleKind.LADDOO))
+            collectibles.addAll(coinArc(arenaStart + 5.6f, 2.85f, 1.25f, 5, 1.15f))
+            // Stage 7 Boss: AGNAMAAN (6.5 ft, 500 HP, 50 HP dmg, fights with ferocious claws!)
+            enemies.add(
+                EnemySpawn(
+                    x = lengthX - 6.8f,
+                    patrolRange = 4.2f,
+                    isBoss = true,
+                    name = "AGNAMAAN",
+                    hp = AGNAMAAN_MAX_HP,
+                    enemyKind = EnemyKind.AGNAMAAN
+                )
+            )
+        }
+
+        val leopardCount = enemies.count { !it.isBoss && it.enemyKind == EnemyKind.LEOPARD }
+        val chefCount = enemies.count { !it.isBoss && it.enemyKind == EnemyKind.CHEF_LEOPARD }
+        val subtitle = if (isBoss) {
+            "FINAL BOSS • Agnamaan (500 HP • Claw King)"
+        } else {
+            "${lengthX.toInt()}m Run • $leopardCount Leopards & $chefCount Chef Leopards"
+        }
+
+        return AdventureLevelDef(
+            levelNumber = lvl,
+            title = levelTitles.getOrElse(lvl - 1) { "STAGE $lvl" },
+            subtitle = subtitle,
+            arena = arena,
+            lengthX = lengthX,
+            isBossLevel = isBoss,
+            bossTitle = if (isBoss) "AGNAMAAN'S LAIR" else "",
+            platforms = platforms,
+            pits = pits,
+            spikes = spikes,
+            enemySpawns = enemies,
+            collectibles = collectibles
+        )
+    }
+
+    val levels: List<AdventureLevelDef> = (1..20).map { buildProgressiveLevel(it) }
+}
+
 data class StageDef(
     val id: String,
     val number: Int,
@@ -1475,6 +1675,13 @@ object AdventureStages {
             name = STAGE_NAME_SHAOLIN,
             posterRes = com.example.R.drawable.img_stage_shaolin,
             levels = ShaolinStageCatalog.levels
+        ),
+        StageDef(
+            id = STAGE_ID_KATHMANDU,
+            number = 7,
+            name = STAGE_NAME_KATHMANDU,
+            posterRes = com.example.R.drawable.img_stage_kathmandu,
+            levels = KathmanduStageCatalog.levels
         )
     )
 

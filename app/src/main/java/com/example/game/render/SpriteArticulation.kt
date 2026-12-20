@@ -323,6 +323,39 @@ object SpriteRigCatalog {
         hipOffsetX = 0.14f
     )
 
+    val LEOPARD = SpriteLegRig(
+        hipYFraction = 0.72f,
+        legSplitXFraction = 0.50f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 20f,
+        liftFraction = 0.085f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.13f
+    )
+
+    val CHEF_LEOPARD = SpriteLegRig(
+        hipYFraction = 0.73f,
+        legSplitXFraction = 0.50f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 19f,
+        liftFraction = 0.08f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.13f
+    )
+
+    val AGNAMAAN = SpriteLegRig(
+        hipYFraction = 0.70f,
+        legSplitXFraction = 0.50f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 20f,
+        liftFraction = 0.085f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.16f
+    )
+
     val DEFAULT = SpriteLegRig(
         hipYFraction = 0.58f,
         legSplitXFraction = 0.50f,
@@ -359,6 +392,9 @@ object SpriteRigCatalog {
         R.drawable.sprite_kaifu_soldier_stance -> KAIFU_SOLDIER
         R.drawable.sprite_masked_soldier_stance -> MASKED_SOLDIER
         R.drawable.sprite_kaifu_stance -> KAIFU
+        R.drawable.sprite_leopard_stance -> LEOPARD
+        R.drawable.sprite_chef_leopard_stance -> CHEF_LEOPARD
+        R.drawable.sprite_agnamaan_stance -> AGNAMAAN
         R.drawable.sprite_kirmada_stance -> KIRMADA
         R.drawable.sprite_rival_stance -> RIVAL
         else -> DEFAULT

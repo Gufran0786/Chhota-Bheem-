@@ -7,6 +7,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.lifecycle.AndroidViewModel
+import com.example.R
 import com.example.game.adventure.AdventureEngine
 import com.example.game.adventure.CustomHudLayout
 import com.example.game.audio.MusicPlayer
@@ -21,7 +22,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         musicPlayer.setSoundEnabled(prefs.soundEnabled)
-        musicPlayer.playUri(prefs.customMusicUri)
+        musicPlayer.playUriOrDefault(prefs.customMusicUri, R.raw.bgm_chhota_bheem)
     }
 
     private val vibrator: Vibrator? = runCatching {
@@ -52,7 +53,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun setCustomMusic(uriString: String?, displayName: String?) {
         prefs.customMusicUri = uriString
         prefs.customMusicName = displayName
-        musicPlayer.playUri(uriString)
+        musicPlayer.playUriOrDefault(uriString, R.raw.bgm_chhota_bheem)
     }
 
     fun syncMusicSound() {

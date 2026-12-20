@@ -92,12 +92,17 @@ class GamePreferences(context: Context) {
         get() = prefs.getInt(KEY_SHAOLIN_UNLOCKED, 1).coerceIn(1, 20)
         set(value) = prefs.edit().putInt(KEY_SHAOLIN_UNLOCKED, value.coerceIn(1, 20)).apply()
 
+    var kathmanduUnlockedLevel: Int
+        get() = prefs.getInt(KEY_KATHMANDU_UNLOCKED, 1).coerceIn(1, 20)
+        set(value) = prefs.edit().putInt(KEY_KATHMANDU_UNLOCKED, value.coerceIn(1, 20)).apply()
+
     fun getUnlockedLevelForStage(stageId: String): Int = when (stageId) {
         "patliputra" -> patliputraUnlockedLevel
         "aliens" -> aliensUnlockedLevel
         "petra" -> petraUnlockedLevel
         "mayanagari" -> mayanagariUnlockedLevel
         "shaolin" -> shaolinUnlockedLevel
+        "kathmandu" -> kathmanduUnlockedLevel
         else -> adventureUnlockedLevel
     }
 
@@ -108,6 +113,7 @@ class GamePreferences(context: Context) {
             "petra" -> petraUnlockedLevel = level
             "mayanagari" -> mayanagariUnlockedLevel = level
             "shaolin" -> shaolinUnlockedLevel = level
+            "kathmandu" -> kathmanduUnlockedLevel = level
             else -> adventureUnlockedLevel = level
         }
     }
@@ -232,6 +238,7 @@ class GamePreferences(context: Context) {
         private const val KEY_PETRA_UNLOCKED = "petra_unlocked_level"
         private const val KEY_MAYANAGARI_UNLOCKED = "mayanagari_unlocked_level"
         private const val KEY_SHAOLIN_UNLOCKED = "shaolin_unlocked_level"
+        private const val KEY_KATHMANDU_UNLOCKED = "kathmandu_unlocked_level"
         private const val KEY_TOTAL_COINS = "total_coins"
         private const val KEY_BURST_START = "burst_start_owned"
         private const val KEY_SHIELD_START = "shield_start_owned"

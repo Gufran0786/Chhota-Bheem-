@@ -201,6 +201,7 @@ class AdventureEngine(
             STAGE_ID_PETRA -> 0xFFFFDCA0
             STAGE_ID_MAYANAGARI -> 0xFFFF9CE8
             STAGE_ID_SHAOLIN -> 0xFFFFCBD4
+            STAGE_ID_KATHMANDU -> 0xFFEAF6FF
             else -> 0xFFFFF3CC
         }
         repeat(24) {
@@ -491,6 +492,12 @@ class AdventureEngine(
                     Triple(sp.bodyScaleOverride ?: MASKED_SOLDIER_BODY_SCALE, MASKED_SOLDIER_STANCE_BODY_FRACTION, MASKED_SOLDIER_HIT_DMG)
                 EnemyKind.KAIFU ->
                     Triple(KAIFU_BODY_SCALE, KAIFU_STANCE_BODY_FRACTION, KAIFU_HIT_DMG)
+                EnemyKind.LEOPARD ->
+                    Triple(sp.bodyScaleOverride ?: LEOPARD_BODY_SCALE, LEOPARD_STANCE_BODY_FRACTION, if (sp.isBoss) KATHMANDU_BOSS_HIT_DMG else LEOPARD_HIT_DMG)
+                EnemyKind.CHEF_LEOPARD ->
+                    Triple(sp.bodyScaleOverride ?: CHEF_LEOPARD_BODY_SCALE, CHEF_LEOPARD_STANCE_BODY_FRACTION, if (sp.isBoss) KATHMANDU_BOSS_HIT_DMG else CHEF_LEOPARD_HIT_DMG)
+                EnemyKind.AGNAMAAN ->
+                    Triple(sp.bodyScaleOverride ?: AGNAMAAN_BODY_SCALE, AGNAMAAN_STANCE_BODY_FRACTION, AGNAMAAN_HIT_DMG)
                 EnemyKind.DAANAV -> Triple(DAANAV_BODY_SCALE, DAANAV_STANCE_BODY_FRACTION, DAANAV_WEAPON_DMG)
             }
             enemies.add(
@@ -1269,6 +1276,7 @@ class AdventureEngine(
         val isMeleeBoss = e.enemyKind == EnemyKind.KALA_HATH ||
             e.enemyKind == EnemyKind.BLACK_PANTHER ||
             e.enemyKind == EnemyKind.KAIFU ||
+            e.enemyKind == EnemyKind.AGNAMAAN ||
             (e.isBoss && e.enemyKind == EnemyKind.MASKED_SOLDIER)
         val attackRange = when {
             isMeleeBoss -> 2.85f
@@ -1386,8 +1394,8 @@ class AdventureEngine(
                             shakeMag = max(shakeMag, 7.5f)
                             sound.play(SoundEngine.Sfx.SHADOW_DASH, 0.80f)
                         }
-                    } else if (e.enemyKind == EnemyKind.BLACK_PANTHER || e.enemyKind == EnemyKind.KALA_HATH || e.enemyKind == EnemyKind.KAIFU || e.enemyKind == EnemyKind.MASKED_SOLDIER) {
-                        // Black Panther claw leap, Kala Hath sword/fist, & Kaifu Ninja Boss punch/kick melee strike!
+                    } else if (e.enemyKind == EnemyKind.BLACK_PANTHER || e.enemyKind == EnemyKind.KALA_HATH || e.enemyKind == EnemyKind.KAIFU || e.enemyKind == EnemyKind.AGNAMAAN || e.enemyKind == EnemyKind.MASKED_SOLDIER) {
+                        // Black Panther claw leap, Kala Hath sword/fist, Kaifu Ninja, & Agnamaan ferocious claw strikes!
                         if (!e.attackHitDone && e.moveTime >= bossWindup && e.moveTime <= 0.30f) {
                             val inFrontOrClose = dx * e.facing >= -0.55f
                             if (inFrontOrClose && dist <= 3.15f && abs(py - e.y) <= 1.95f) {
@@ -1540,6 +1548,20 @@ class AdventureEngine(
                                 }
                             e.enemyKind == EnemyKind.MASKED_SOLDIER ->
                                 if (rng.nextFloat() < 0.55f) MoveId.HEAVY_SLASH else MoveId.KICK_1
+                            e.enemyKind == EnemyKind.LEOPARD ->
+                                when (rng.nextInt(3)) {
+                                    0 -> MoveId.KICK_1
+                                    1 -> MoveId.PUNCH_2
+                                    else -> MoveId.PUNCH_1
+                                }
+                            e.enemyKind == EnemyKind.CHEF_LEOPARD ->
+                                if (rng.nextFloat() < 0.65f) MoveId.HEAVY_SLASH else MoveId.KICK_1
+                            e.enemyKind == EnemyKind.AGNAMAAN ->
+                                when (rng.nextInt(3)) {
+                                    0 -> MoveId.HEAVY_SLASH // Ferocious double-claw swipe
+                                    1 -> MoveId.PUNCH_2     // Cross claw rake
+                                    else -> MoveId.PUNCH_1  // Lead claw slash
+                                }
                             rng.nextFloat() < 0.42f -> if (rng.nextBoolean()) MoveId.KICK_1 else MoveId.KICK_2
                             else -> if (rng.nextBoolean()) MoveId.PUNCH_2 else MoveId.PUNCH_1
                         }
@@ -1552,6 +1574,7 @@ class AdventureEngine(
                     dist > attackRange - 0.25f -> {
                         val spd = when {
                             e.enemyKind == EnemyKind.BLACK_PANTHER -> 5.4f
+                            e.enemyKind == EnemyKind.AGNAMAAN -> 4.7f
                             e.enemyKind == EnemyKind.KAIFU -> 4.6f
                             e.isBoss -> 3.9f
                             else -> 2.75f

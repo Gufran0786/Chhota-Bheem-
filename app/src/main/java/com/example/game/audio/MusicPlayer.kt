@@ -5,21 +5,25 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.annotation.RawRes
 
 /**
- * Plays user-selected background music (MP3 / audio file picked via Android's document picker)
- * with clean lifecycle pause/resume and sound-toggle support.
+ * Plays looping background music (bundled Chhota Bheem theme by default, or a user-picked
+ * audio file via Android's document picker) with clean lifecycle pause/resume and sound-toggle support.
  */
 class MusicPlayer(context: Context) {
     private val appContext = context.applicationContext
     private var mediaPlayer: MediaPlayer? = null
     private var currentUriString: String? = null
+    private var currentRawResId: Int? = null
+    private var isPrepared: Boolean = false
     private var soundEnabled: Boolean = true
     private var isPausedByLifecycle: Boolean = false
 
     fun setSoundEnabled(enabled: Boolean) {
         soundEnabled = enabled
         val mp = mediaPlayer ?: return
+        if (!isPrepared) return
         runCatching {
             if (!enabled && mp.isPlaying) {
                 mp.pause()
@@ -29,31 +33,32 @@ class MusicPlayer(context: Context) {
         }
     }
 
-    fun playUri(uriString: String?) {
+    fun playUriOrDefault(uriString: String?, @RawRes defaultResId: Int) {
         if (uriString.isNullOrBlank()) {
-            stopAndRelease()
-            currentUriString = null
+            playRaw(defaultResId)
             return
         }
-        if (uriString == currentUriString && mediaPlayer != null) {
+        playUri(uriString, fallbackRawResId = defaultResId)
+    }
+
+    fun playRaw(@RawRes resId: Int) {
+        if (currentRawResId == resId && currentUriString == null && mediaPlayer != null) {
             setSoundEnabled(soundEnabled)
             return
         }
         stopAndRelease()
-        currentUriString = uriString
-        val uri = runCatching { Uri.parse(uriString) }.getOrNull() ?: return
+        currentRawResId = resId
+        currentUriString = null
+
+        val afd = runCatching { appContext.resources.openRawResourceFd(resId) }.getOrNull() ?: return
         runCatching {
             val mp = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_GAME)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build()
-                )
-                setDataSource(appContext, uri)
+                setAudioAttributes(buildAudioAttributes())
+                setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                 isLooping = true
-                setVolume(0.45f, 0.45f)
+                setVolume(BGM_VOLUME, BGM_VOLUME)
                 setOnPreparedListener { player ->
+                    isPrepared = true
                     if (soundEnabled && !isPausedByLifecycle) {
                         runCatching { player.start() }
                     }
@@ -65,24 +70,88 @@ class MusicPlayer(context: Context) {
                 prepareAsync()
             }
             mediaPlayer = mp
+        }.onFailure {
+            stopAndRelease()
+        }
+        runCatching { afd.close() }
+    }
+
+    fun playUri(uriString: String?, @RawRes fallbackRawResId: Int? = null) {
+        if (uriString.isNullOrBlank()) {
+            if (fallbackRawResId != null) {
+                playRaw(fallbackRawResId)
+            } else {
+                stopAndRelease()
+                currentUriString = null
+                currentRawResId = null
+            }
+            return
+        }
+        if (uriString == currentUriString && mediaPlayer != null) {
+            setSoundEnabled(soundEnabled)
+            return
+        }
+        stopAndRelease()
+        currentUriString = uriString
+        currentRawResId = null
+        val uri = runCatching { Uri.parse(uriString) }.getOrNull()
+        if (uri == null) {
+            if (fallbackRawResId != null) playRaw(fallbackRawResId)
+            return
+        }
+        runCatching {
+            val mp = MediaPlayer().apply {
+                setAudioAttributes(buildAudioAttributes())
+                setDataSource(appContext, uri)
+                isLooping = true
+                setVolume(BGM_VOLUME, BGM_VOLUME)
+                setOnPreparedListener { player ->
+                    isPrepared = true
+                    if (soundEnabled && !isPausedByLifecycle) {
+                        runCatching { player.start() }
+                    }
+                }
+                setOnErrorListener { _, _, _ ->
+                    stopAndRelease()
+                    if (fallbackRawResId != null) {
+                        playRaw(fallbackRawResId)
+                    }
+                    true
+                }
+                prepareAsync()
+            }
+            mediaPlayer = mp
+        }.onFailure {
+            stopAndRelease()
+            if (fallbackRawResId != null) {
+                playRaw(fallbackRawResId)
+            }
         }
     }
 
+    private fun buildAudioAttributes(): AudioAttributes =
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_GAME)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+
     fun onPause() {
         isPausedByLifecycle = true
+        val mp = mediaPlayer ?: return
+        if (!isPrepared) return
         runCatching {
-            if (mediaPlayer?.isPlaying == true) {
-                mediaPlayer?.pause()
+            if (mp.isPlaying) {
+                mp.pause()
             }
         }
     }
 
     fun onResume() {
         isPausedByLifecycle = false
-        if (soundEnabled) {
+        val mp = mediaPlayer ?: return
+        if (soundEnabled && isPrepared) {
             runCatching {
-                val mp = mediaPlayer
-                if (mp != null && !mp.isPlaying) {
+                if (!mp.isPlaying) {
                     mp.start()
                 }
             }
@@ -90,12 +159,15 @@ class MusicPlayer(context: Context) {
     }
 
     fun stopAndRelease() {
+        isPrepared = false
         runCatching { mediaPlayer?.stop() }
         runCatching { mediaPlayer?.release() }
         mediaPlayer = null
     }
 
     companion object {
+        private const val BGM_VOLUME = 0.45f
+
         fun resolveDisplayName(context: Context, uri: Uri): String {
             runCatching {
                 context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
