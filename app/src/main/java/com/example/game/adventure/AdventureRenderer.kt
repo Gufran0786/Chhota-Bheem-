@@ -91,31 +91,59 @@ object AdventureRenderer {
             }
         }
 
-        // Subtle warm golden sunlight atmospheric mist
+        val level = engine.currentLevel
+        val stageId = engine.currentStageId
+
+        // Stage-matched atmospheric haze so foreground fighters & UI pop cleanly over every movie scene
+        val mistTop = when (stageId) {
+            STAGE_ID_PATLIPUTRA -> Color(0x22205A5A)
+            STAGE_ID_PETRA -> Color(0x1CFFE0A0)
+            STAGE_ID_MAYANAGARI -> Color(0x229C27B0)
+            STAGE_ID_SHAOLIN -> Color(0x18FFF1C4)
+            else -> Color(0x14FFE599)
+        }
+        val mistBottom = when (stageId) {
+            STAGE_ID_PATLIPUTRA -> Color(0x520E211F)
+            STAGE_ID_PETRA -> Color(0x2B4E2A0B)
+            STAGE_ID_MAYANAGARI -> Color(0x452A0826)
+            STAGE_ID_SHAOLIN -> Color(0x281B2418)
+            else -> Color(0x241B1208)
+        }
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color(0x18FFE599), Color.Transparent, Color(0x30140E08))
+                colors = listOf(mistTop, Color.Transparent, mistBottom)
             ),
             size = size
         )
 
-        // 2. Sculpted grassy ground segments split cleanly by pit gaps
-        val level = engine.currentLevel
+        // 2. Stage-themed ground paths split cleanly by pit gaps
         val minVisX = engine.camX - (w * 0.65f) / ppm
         val maxVisX = engine.camX + (w * 0.65f) / ppm
         val pits = level.pits.sortedBy { it.startX }
         var segStart = -6f
         for (pit in pits) {
             if (pit.startX > segStart) {
-                drawGroundSegment(segStart, pit.startX, groundY, h, ::worldToScreen, minVisX, maxVisX)
+                drawGroundSegment(stageId, segStart, pit.startX, groundY, h, ppm, engine.worldTime, ::worldToScreen, minVisX, maxVisX)
             }
-            // Dark chasm haze inside pit
+            // Stage-matched chasm haze inside pit
             val pL = worldToScreen(pit.startX, 0f).x
             val pR = worldToScreen(pit.endX, 0f).x
             if (pR >= 0f && pL <= w) {
+                val pitTop = when (stageId) {
+                    STAGE_ID_PATLIPUTRA -> Color(0xAA17312E)
+                    STAGE_ID_PETRA -> Color(0xAA3B1E08)
+                    STAGE_ID_MAYANAGARI -> Color(0xBB3A0B30)
+                    STAGE_ID_SHAOLIN -> Color(0xAA18241C)
+                    else -> Color(0xAA0C0A09)
+                }
+                val pitBot = when (stageId) {
+                    STAGE_ID_MAYANAGARI -> Color(0xF0120312)
+                    STAGE_ID_PATLIPUTRA -> Color(0xF0081110)
+                    else -> Color(0xEE070506)
+                }
                 drawRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(Color(0xAA0C0A09), Color(0xEE070506)),
+                        colors = listOf(pitTop, pitBot),
                         startY = groundY,
                         endY = h
                     ),
@@ -125,9 +153,23 @@ object AdventureRenderer {
             }
             segStart = pit.endX
         }
-        drawGroundSegment(segStart, level.lengthX + 12f, groundY, h, ::worldToScreen, minVisX, maxVisX)
+        drawGroundSegment(stageId, segStart, level.lengthX + 12f, groundY, h, ppm, engine.worldTime, ::worldToScreen, minVisX, maxVisX)
 
-        // 3. Elevated stone platforms (Ninja Arashi–style temple ledges!)
+        // 3. Elevated platforms matched to each stage's architecture!
+        val platBodyColors = when (stageId) {
+            STAGE_ID_PATLIPUTRA -> listOf(Color(0xFF565E59), Color(0xFF333936), Color(0xFF1A1E1C))
+            STAGE_ID_PETRA -> listOf(Color(0xFFD98E4C), Color(0xFFA85E2B), Color(0xFF6B3616))
+            STAGE_ID_MAYANAGARI -> listOf(Color(0xFF75284A), Color(0xFF47142E), Color(0xFF210716))
+            STAGE_ID_SHAOLIN -> listOf(Color(0xFFA8A08C), Color(0xFF706958), Color(0xFF3D392E))
+            else -> listOf(Color(0xFF8C6239), Color(0xFF5B3B1E), Color(0xFF362110))
+        }
+        val platCapColors = when (stageId) {
+            STAGE_ID_PATLIPUTRA -> listOf(Color(0xFF6B8E78), Color(0xFF3B5748))
+            STAGE_ID_PETRA -> listOf(Color(0xFFFAD188), Color(0xFFD89444))
+            STAGE_ID_MAYANAGARI -> listOf(Color(0xFFE040FB), Color(0xFF8E24AA))
+            STAGE_ID_SHAOLIN -> listOf(Color(0xFF4CAF50), Color(0xFF216E45))
+            else -> listOf(Color(0xFF9BE640), Color(0xFF4E9A1F))
+        }
         for (plat in level.platforms) {
             if (plat.x + plat.width < minVisX || plat.x > maxVisX) continue
             val tl = worldToScreen(plat.x, plat.y)
@@ -141,10 +183,10 @@ object AdventureRenderer {
                 size = Size(pw, ph),
                 cornerRadius = CornerRadius(10f, 10f)
             )
-            // Stone base body
+            // Stage-matched stone/mud/timber base body
             drawRoundRect(
                 brush = Brush.verticalGradient(
-                    colors = listOf(Color(0xFF7D6E59), Color(0xFF4A3D2E), Color(0xFF2B2219)),
+                    colors = platBodyColors,
                     startY = tl.y,
                     endY = tl.y + ph
                 ),
@@ -152,17 +194,31 @@ object AdventureRenderer {
                 size = Size(pw, ph),
                 cornerRadius = CornerRadius(8f, 8f)
             )
-            // Lush sunlit grass turf top cap
+            // Stage-matched top cap (grass / moss / sand / mystic rune / jade pagoda tile)
             drawRoundRect(
                 brush = Brush.verticalGradient(
-                    colors = listOf(Color(0xFF8EDB39), Color(0xFF4E9A1F)),
+                    colors = platCapColors,
                     startY = tl.y - 3f,
-                    endY = tl.y + ph * 0.42f
+                    endY = tl.y + ph * 0.40f
                 ),
                 topLeft = Offset(tl.x - 2f, tl.y - 2f),
-                size = Size(pw + 4f, ph * 0.42f),
+                size = Size(pw + 4f, ph * 0.40f),
                 cornerRadius = CornerRadius(7f, 7f)
             )
+            // Crisp detail seams on Mayanagari & Shaolin ledges
+            if (stageId == STAGE_ID_SHAOLIN || stageId == STAGE_ID_MAYANAGARI || stageId == STAGE_ID_PATLIPUTRA) {
+                val trimColor = when (stageId) {
+                    STAGE_ID_SHAOLIN -> Color(0xFF9E2A2B)
+                    STAGE_ID_MAYANAGARI -> Color(0xAAFF9CE8)
+                    else -> Color(0x66111614)
+                }
+                drawLine(
+                    color = trimColor,
+                    start = Offset(tl.x + 4f, tl.y + ph * 0.42f),
+                    end = Offset(tl.x + pw - 4f, tl.y + ph * 0.42f),
+                    strokeWidth = 2.5f
+                )
+            }
         }
 
         // 4. Metallic Danger Spike Traps
@@ -515,38 +571,259 @@ object AdventureRenderer {
     }
 
     private fun DrawScope.drawGroundSegment(
+        stageId: String,
         startX: Float,
         endX: Float,
         groundY: Float,
         h: Float,
+        ppm: Float,
+        worldTime: Float,
         worldToScreen: (Float, Float) -> Offset,
         minVisX: Float,
         maxVisX: Float
     ) {
         if (endX < minVisX || startX > maxVisX) return
-        val sx = worldToScreen(startX, 0f).x
-        val ex = worldToScreen(endX, 0f).x
+        val visStart = maxOf(startX, minVisX - 2f)
+        val visEnd = minOf(endX, maxVisX + 2f)
+        val sx = worldToScreen(visStart, 0f).x
+        val ex = worldToScreen(visEnd, 0f).x
         val gw = (ex - sx).coerceAtLeast(1f)
-        // Earthy cliff wall face below ground
+        val groundH = (h - groundY).coerceAtLeast(1f)
+
+        // Stage-matched soil/rock cliff base & walking surface band
+        val baseColors = when (stageId) {
+            STAGE_ID_PATLIPUTRA -> listOf(Color(0xFF49524D), Color(0xFF282E2B), Color(0xFF121614))
+            STAGE_ID_PETRA -> listOf(Color(0xFFD98F44), Color(0xFFA65A26), Color(0xFF633012))
+            STAGE_ID_MAYANAGARI -> listOf(Color(0xFF692144), Color(0xFF3E1028), Color(0xFF1B0512))
+            STAGE_ID_SHAOLIN -> listOf(Color(0xFF8C8470), Color(0xFF565143), Color(0xFF2D2A22))
+            else -> listOf(Color(0xFF9C6D3B), Color(0xFF6B4523), Color(0xFF3B230F)) // Dholakpur warm village earth
+        }
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFF6B4F35), Color(0xFF3E2B1C), Color(0xFF1F150E)),
+                colors = baseColors,
                 startY = groundY,
                 endY = h
             ),
             topLeft = Offset(sx, groundY),
-            size = Size(gw, h - groundY)
+            size = Size(gw, groundH)
         )
-        // Lush sunlit grassy cliff edge turf
-        drawRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFF9BE640), Color(0xFF56A822), Color(0xFF2D6610)),
-                startY = groundY - 4f,
-                endY = groundY + 26f
-            ),
-            topLeft = Offset(sx, groundY - 4f),
-            size = Size(gw, 30f)
-        )
+
+        // Stage-matched top walking surface + architectural details repeating smoothly in world space
+        val tileStep = 1.6f
+        val firstTile = floor(visStart / tileStep).toInt()
+        val lastTile = floor(visEnd / tileStep).toInt() + 1
+
+        when (stageId) {
+            STAGE_ID_PATLIPUTRA -> {
+                // Haunted graveyard stone & dead moss path + distant misty tombstones
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFF708278), Color(0xFF42524B), Color(0xFF232C28)),
+                        startY = groundY - 4f,
+                        endY = groundY + 28f
+                    ),
+                    topLeft = Offset(sx, groundY - 4f),
+                    size = Size(gw, 32f)
+                )
+                for (i in firstTile..lastTile) {
+                    val wx = i * tileStep
+                    val px = worldToScreen(wx, 0f).x
+                    val tw = tileStep * ppm
+                    // Cracked graveyard stone slabs
+                    drawRoundRect(
+                        color = if (i % 2 == 0) Color(0xFF58635E) else Color(0xFF4A544F),
+                        topLeft = Offset(px + 2f, groundY + 1f),
+                        size = Size((tw - 6f).coerceAtLeast(8f), 14f),
+                        cornerRadius = CornerRadius(4f, 4f)
+                    )
+                    // Tilted graveyard headstone silhouette peeking along the back rim
+                    if (abs(i) % 3 == 1 && wx > startX + 0.8f && wx < endX - 0.8f) {
+                        val hStone = ppm * (0.36f + (abs(i) % 2) * 0.14f)
+                        val wStone = ppm * 0.24f
+                        val tilt = if (i % 2 == 0) -0.09f else 0.08f
+                        withTransform({ rotate(tilt * 57.3f, pivot = Offset(px + tw * 0.4f, groundY - 2f)) }) {
+                            drawRoundRect(
+                                color = Color(0xCC3C4A47),
+                                topLeft = Offset(px + tw * 0.4f - wStone * 0.5f, groundY - hStone),
+                                size = Size(wStone, hStone + 2f),
+                                cornerRadius = CornerRadius(wStone * 0.45f, wStone * 0.45f)
+                            )
+                        }
+                    }
+                    // Subtle pale graveyard mist drift over ground
+                    val mistAlpha = 0.14f + 0.06f * sin(worldTime * 1.8f + i)
+                    drawOval(
+                        color = Color(0xFFB5DDD6).copy(alpha = mistAlpha),
+                        topLeft = Offset(px - 10f, groundY - 12f),
+                        size = Size(tw * 0.8f, 20f)
+                    )
+                }
+            }
+            STAGE_ID_PETRA -> {
+                // Rippled golden desert sand path + carved rose-sandstone rocks
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFFFAD38B), Color(0xFFE0A150), Color(0xFFB56E30)),
+                        startY = groundY - 5f,
+                        endY = groundY + 30f
+                    ),
+                    topLeft = Offset(sx, groundY - 5f),
+                    size = Size(gw, 35f)
+                )
+                for (i in firstTile..lastTile) {
+                    val wx = i * tileStep
+                    val px = worldToScreen(wx, 0f).x
+                    val tw = tileStep * ppm
+                    // Sweeping golden dune highlight ridges
+                    val waveY = groundY + 6f + (if (i % 2 == 0) 3f else -1f)
+                    drawLine(
+                        color = Color(0x66FFF2CC),
+                        start = Offset(px + 4f, waveY),
+                        end = Offset(px + tw * 0.72f, waveY + 2f),
+                        strokeWidth = 3f,
+                        cap = StrokeCap.Round
+                    )
+                    // Embedded warm sandstone pebbles/blocks
+                    drawRoundRect(
+                        color = Color(0x669E5221),
+                        topLeft = Offset(px + tw * 0.25f, groundY + 22f + (abs(i) % 3) * 10f),
+                        size = Size(tw * 0.34f, 12f),
+                        cornerRadius = CornerRadius(6f, 6f)
+                    )
+                }
+            }
+            STAGE_ID_MAYANAGARI -> {
+                // Mystic carved crimson-violet temple flagstones + glowing magenta rune seam
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFF9C3666), Color(0xFF5C1B3B), Color(0xFF2E0B20)),
+                        startY = groundY - 4f,
+                        endY = groundY + 28f
+                    ),
+                    topLeft = Offset(sx, groundY - 4f),
+                    size = Size(gw, 32f)
+                )
+                val runeGlow = 0.65f + 0.35f * sin(worldTime * 3.2f)
+                drawLine(
+                    color = Color(0xFFE040FB).copy(alpha = 0.72f * runeGlow),
+                    start = Offset(sx, groundY - 2f),
+                    end = Offset(ex, groundY - 2f),
+                    strokeWidth = 3.5f
+                )
+                for (i in firstTile..lastTile) {
+                    val px = worldToScreen(i * tileStep, 0f).x
+                    val tw = tileStep * ppm
+                    // Ornate temple stone slab divisions
+                    drawRoundRect(
+                        color = if (i % 2 == 0) Color(0xFF812854) else Color(0xFF6B1E46),
+                        topLeft = Offset(px + 2f, groundY + 2f),
+                        size = Size((tw - 5f).coerceAtLeast(8f), 16f),
+                        cornerRadius = CornerRadius(3f, 3f)
+                    )
+                    // Faint glowing diamond rune mark on every other tile
+                    if (abs(i) % 2 == 0) {
+                        val cx = px + tw * 0.5f
+                        val cy = groundY + 28f
+                        drawCircle(
+                            color = Color(0xFFE040FB).copy(alpha = 0.42f * runeGlow),
+                            radius = 5f,
+                            center = Offset(cx, cy)
+                        )
+                    }
+                }
+            }
+            STAGE_ID_SHAOLIN -> {
+                // Ancient Chinese courtyard flagstone path + jade moss seams & crimson wooden rail posts
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFFC7BFA8), Color(0xFF918975), Color(0xFF575245)),
+                        startY = groundY - 4f,
+                        endY = groundY + 28f
+                    ),
+                    topLeft = Offset(sx, groundY - 4f),
+                    size = Size(gw, 32f)
+                )
+                // Jade moss trim along top rim
+                drawLine(
+                    color = Color(0xCC4CAF50),
+                    start = Offset(sx, groundY - 2f),
+                    end = Offset(ex, groundY - 2f),
+                    strokeWidth = 3.5f
+                )
+                for (i in firstTile..lastTile) {
+                    val wx = i * tileStep
+                    val px = worldToScreen(wx, 0f).x
+                    val tw = tileStep * ppm
+                    drawRoundRect(
+                        color = if (i % 2 == 0) Color(0xFFD1CAB4) else Color(0xFFB3AB94),
+                        topLeft = Offset(px + 2f, groundY + 2f),
+                        size = Size((tw - 6f).coerceAtLeast(8f), 16f),
+                        cornerRadius = CornerRadius(4f, 4f)
+                    )
+                    // Subtle green moss tufts between stones
+                    drawCircle(
+                        color = Color(0xAA4E9A4E),
+                        radius = 4f,
+                        center = Offset(px + tw - 2f, groundY + 6f)
+                    )
+                    // Crimson wooden Shaolin courtyard post every 4 tiles along the far rim
+                    if (abs(i) % 4 == 2 && wx > startX + 0.9f && wx < endX - 0.9f) {
+                        val postH = ppm * 0.42f
+                        drawRect(
+                            color = Color(0xCC8E2424),
+                            topLeft = Offset(px + tw * 0.5f - 4f, groundY - postH),
+                            size = Size(8f, postH)
+                        )
+                        drawRoundRect(
+                            color = Color(0xE0C62828),
+                            topLeft = Offset(px + tw * 0.5f - 7f, groundY - postH - 5f),
+                            size = Size(14f, 7f),
+                            cornerRadius = CornerRadius(2f, 2f)
+                        )
+                    }
+                }
+            }
+            else -> {
+                // Dholakpur Village (Stage 1 & Stage 3): warm sunlit dirt lane bordered by lush green grass & village pebbles!
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFFE6BA7A), Color(0xFFC48C4F), Color(0xFF915D2E)),
+                        startY = groundY - 2f,
+                        endY = groundY + 28f
+                    ),
+                    topLeft = Offset(sx, groundY - 2f),
+                    size = Size(gw, 30f)
+                )
+                // Bright sunlit lush village grass edge along top back of the dirt lane
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFF9BE640), Color(0xFF56A822), Color(0xFF337514)),
+                        startY = groundY - 6f,
+                        endY = groundY + 9f
+                    ),
+                    topLeft = Offset(sx, groundY - 6f),
+                    size = Size(gw, 15f)
+                )
+                for (i in firstTile..lastTile) {
+                    val px = worldToScreen(i * tileStep, 0f).x
+                    val tw = tileStep * ppm
+                    // Sunlit village stepping pebbles along the Dholakpur dirt road
+                    drawOval(
+                        color = if (i % 2 == 0) Color(0x66D9B282) else Color(0x55A87542),
+                        topLeft = Offset(px + tw * 0.18f, groundY + 13f + (abs(i) % 2) * 5f),
+                        size = Size(tw * 0.24f, 8f)
+                    )
+                    // Small cheerful green grass tufts poking along the village edge
+                    if (abs(i) % 2 == 0) {
+                        drawCircle(
+                            color = Color(0xFF8EDB39),
+                            radius = 5.5f,
+                            center = Offset(px + tw * 0.65f, groundY - 5f)
+                        )
+                    }
+                }
+            }
+        }
     }
 
     private fun DrawScope.drawSpinningCoin(

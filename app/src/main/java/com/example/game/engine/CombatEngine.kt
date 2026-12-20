@@ -302,6 +302,11 @@ class CombatEngine(
             ArenaId.BAMBOO -> 0xFFB5C784
             ArenaId.CRIMSON -> 0xFFF7C5C8
             ArenaId.STORM -> 0xFFD9ECFF
+            ArenaId.DHOLAKPUR -> 0xFFFFF3C4
+            ArenaId.PATLIPUTRA -> 0xFFA8DCD4
+            ArenaId.PETRA -> 0xFFFFDDA0
+            ArenaId.MAYANAGARI -> 0xFFFF9AE6
+            ArenaId.SHAOLIN -> 0xFFFFCCD5
         }
         repeat(24) {
             ambientPetals.add(

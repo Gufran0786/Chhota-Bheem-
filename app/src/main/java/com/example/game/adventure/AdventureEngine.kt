@@ -196,6 +196,13 @@ class AdventureEngine(
 
     private fun seedAmbientLeaves() {
         ambientLeaves.clear()
+        val particleColor = when (currentStageId) {
+            STAGE_ID_PATLIPUTRA -> 0xFFB0E2DC
+            STAGE_ID_PETRA -> 0xFFFFDCA0
+            STAGE_ID_MAYANAGARI -> 0xFFFF9CE8
+            STAGE_ID_SHAOLIN -> 0xFFFFCBD4
+            else -> 0xFFFFF3CC
+        }
         repeat(24) {
             ambientLeaves.add(
                 Particle(
@@ -206,7 +213,7 @@ class AdventureEngine(
                     life = 10f,
                     maxLife = 10f,
                     size = 0.045f + rng.nextFloat() * 0.035f,
-                    colorHex = 0xFFFFF3CC,
+                    colorHex = particleColor,
                     kind = ParticleKind.PETAL
                 )
             )
@@ -408,6 +415,7 @@ class AdventureEngine(
 
     private fun loadLevel(levelNumber: Int, startPlaying: Boolean) {
         currentLevel = AdventureStages.level(currentStageId, levelNumber)
+        seedAmbientLeaves()
         val hero = selectedHero
         val nextMax = effectiveMaxHp(hero)
         px = 1.6f

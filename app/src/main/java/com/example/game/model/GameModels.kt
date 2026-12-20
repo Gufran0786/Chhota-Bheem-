@@ -27,7 +27,12 @@ enum class ArenaId(
     CLIFF("Sunlit Cliff", R.drawable.img_arena_sunlit_cliff_1797672131511, 0xFFFFE5B4, 0xFFFFB703, false, 0.805f),
     BAMBOO("Bamboo Dusk", R.drawable.img_arena_bamboo_1797664739651, 0xFFFFD89B, 0xFFE6B655, false, 0.855f),
     CRIMSON("Crimson Shrine", R.drawable.img_arena_crimson_1797664738908, 0xFFFF9C88, 0xFFFF5E42, true, 0.855f),
-    STORM("Lantern Bridge", R.drawable.img_arena_storm_1797664738033, 0xFFB8E2FF, 0xFF64D8FF, false, 0.865f)
+    STORM("Lantern Bridge", R.drawable.img_arena_storm_1797664738033, 0xFFB8E2FF, 0xFF64D8FF, false, 0.865f),
+    DHOLAKPUR("Dholakpur Village", R.drawable.img_bg_dholakpur_1797774764687, 0xFFFFF0C8, 0xFFFFC107, false, 0.82f),
+    PATLIPUTRA("Patliputra Graveyard", R.drawable.img_bg_patliputra_1797774764367, 0xFFB0E2DC, 0xFF64D8CB, false, 0.82f),
+    PETRA("Petra Desert", R.drawable.img_bg_petra_1797774765998, 0xFFFFDFB0, 0xFFFF9800, false, 0.82f),
+    MAYANAGARI("Mayanagari", R.drawable.img_bg_mayanagari_1797774764656, 0xFFFF9CE8, 0xFFE040FB, true, 0.82f),
+    SHAOLIN("Shaolin Village", R.drawable.img_bg_shaolin_1797774765809, 0xFFFFE6C2, 0xFF66BB6A, false, 0.82f)
 }
 
 enum class Difficulty(

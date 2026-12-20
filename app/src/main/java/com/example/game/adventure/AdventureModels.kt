@@ -348,13 +348,7 @@ object KrishnaStageCatalog {
         val isBoss = (lvl == 20)
         // Expanded progressive distances: Lvl 1 = 88m -> Lvl 20 = 240m!
         val lengthX = 88f + (lvl - 1) * 8.0f
-        val arena = when {
-            isBoss -> ArenaId.CRIMSON
-            lvl <= 5 -> if (lvl % 2 == 1) ArenaId.CLIFF else ArenaId.BAMBOO
-            lvl <= 10 -> if (lvl % 2 == 1) ArenaId.BAMBOO else ArenaId.STORM
-            lvl <= 15 -> if (lvl % 2 == 1) ArenaId.STORM else ArenaId.CLIFF
-            else -> if (lvl % 2 == 1) ArenaId.CRIMSON else ArenaId.STORM
-        }
+        val arena = ArenaId.DHOLAKPUR
 
         val platforms = ArrayList<PlatformDef>()
         val pits = ArrayList<PitGap>()
@@ -526,12 +520,7 @@ object PatliputraStageCatalog {
         val isBoss = (lvl == 20)
         // Expanded Patliputra route: Lvl 1 = 96m -> Lvl 20 = 257.5m!
         val lengthX = 96f + (lvl - 1) * 8.5f
-        val arena = when {
-            isBoss -> ArenaId.CRIMSON
-            lvl <= 6 -> if (lvl % 2 == 1) ArenaId.BAMBOO else ArenaId.STORM
-            lvl <= 13 -> if (lvl % 2 == 1) ArenaId.STORM else ArenaId.CRIMSON
-            else -> if (lvl % 2 == 1) ArenaId.CRIMSON else ArenaId.STORM
-        }
+        val arena = ArenaId.PATLIPUTRA
 
         val platforms = ArrayList<PlatformDef>()
         val pits = ArrayList<PitGap>()
@@ -745,12 +734,7 @@ object AliensStageCatalog {
         val isBoss = (lvl == 20)
         // Expanded Aliens route: Lvl 1 = 102m -> Lvl 20 = 273m
         val lengthX = 102f + (lvl - 1) * 9.0f
-        val arena = when {
-            isBoss -> ArenaId.CRIMSON
-            lvl <= 6 -> if (lvl % 2 == 1) ArenaId.CLIFF else ArenaId.BAMBOO
-            lvl <= 13 -> if (lvl % 2 == 1) ArenaId.STORM else ArenaId.CLIFF
-            else -> if (lvl % 2 == 1) ArenaId.CRIMSON else ArenaId.STORM
-        }
+        val arena = ArenaId.DHOLAKPUR
 
         val platforms = ArrayList<PlatformDef>()
         val pits = ArrayList<PitGap>()
@@ -940,12 +924,7 @@ object PetraStageCatalog {
         val isBoss = (lvl == 20)
         // Expanded Petra route: Lvl 1 = 108m -> Lvl 20 = 288.5m!
         val lengthX = 108f + (lvl - 1) * 9.5f
-        val arena = when {
-            isBoss -> ArenaId.CRIMSON
-            lvl <= 6 -> if (lvl % 2 == 1) ArenaId.CLIFF else ArenaId.CRIMSON
-            lvl <= 13 -> if (lvl % 2 == 1) ArenaId.CRIMSON else ArenaId.STORM
-            else -> if (lvl % 2 == 1) ArenaId.STORM else ArenaId.CRIMSON
-        }
+        val arena = ArenaId.PETRA
 
         val platforms = ArrayList<PlatformDef>()
         val pits = ArrayList<PitGap>()
@@ -1124,12 +1103,7 @@ object MayanagariStageCatalog {
     private fun buildProgressiveLevel(lvl: Int): AdventureLevelDef {
         val isBoss = (lvl == 20)
         val lengthX = 114f + (lvl - 1) * 10.0f
-        val arena = when {
-            isBoss -> ArenaId.CRIMSON
-            lvl <= 6 -> if (lvl % 2 == 1) ArenaId.STORM else ArenaId.BAMBOO
-            lvl <= 13 -> if (lvl % 2 == 1) ArenaId.BAMBOO else ArenaId.CRIMSON
-            else -> if (lvl % 2 == 1) ArenaId.CRIMSON else ArenaId.STORM
-        }
+        val arena = ArenaId.MAYANAGARI
 
         val platforms = ArrayList<PlatformDef>()
         val pits = ArrayList<PitGap>()
@@ -1316,12 +1290,7 @@ object ShaolinStageCatalog {
     private fun buildProgressiveLevel(lvl: Int): AdventureLevelDef {
         val isBoss = (lvl == 20)
         val lengthX = 120f + (lvl - 1) * 10.5f
-        val arena = when {
-            isBoss -> ArenaId.CRIMSON
-            lvl <= 6 -> if (lvl % 2 == 1) ArenaId.BAMBOO else ArenaId.STORM
-            lvl <= 13 -> if (lvl % 2 == 1) ArenaId.STORM else ArenaId.CRIMSON
-            else -> if (lvl % 2 == 1) ArenaId.CRIMSON else ArenaId.BAMBOO
-        }
+        val arena = ArenaId.SHAOLIN
 
         val platforms = ArrayList<PlatformDef>()
         val pits = ArrayList<PitGap>()
