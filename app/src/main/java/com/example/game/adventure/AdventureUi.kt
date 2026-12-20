@@ -13,8 +13,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -37,10 +39,16 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
@@ -70,15 +78,19 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -90,6 +102,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -109,6 +122,7 @@ import com.example.ui.theme.InkVoid
 import com.example.ui.theme.PaleGold
 import com.example.ui.theme.ShadowEnergyCyan
 import com.example.ui.theme.Vermilion
+import kotlinx.coroutines.launch
 import kotlin.math.sqrt
 
 private enum class HomeModal {
@@ -130,6 +144,8 @@ fun AdventureStageMapOverlay(
     onBuyBurstStart: () -> Boolean = { false },
     onBuyShieldStart: () -> Boolean = { false },
     onSelectOrUnlockHero: (String) -> Boolean = { false },
+    onToggleTeammate: (String) -> Boolean = { false },
+    onSetAllTeammates: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val stageLevels = AdventureStages.levelsFor(hud.stageId)
@@ -279,6 +295,8 @@ fun AdventureStageMapOverlay(
                         HomeModal.CHARACTER -> CharacterModalContent(
                             hud = hud,
                             onHeroAction = onSelectOrUnlockHero,
+                            onToggleTeammate = onToggleTeammate,
+                            onSetAllTeammates = onSetAllTeammates,
                             onOpenDuel = {
                                 activeModal = HomeModal.NONE
                                 onOpenDuelMode()
@@ -319,204 +337,302 @@ fun AdventureStageSelectOverlay(
     onBackHome: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val stages = AdventureStages.all
+    val listState = rememberLazyListState()
+    val snapBehavior = rememberSnapFlingBehavior(lazyListState = listState)
+    val scope = rememberCoroutineScope()
+    val canScrollLeft by remember { derivedStateOf { listState.canScrollBackward } }
+    val canScrollRight by remember { derivedStateOf { listState.canScrollForward } }
+    val firstVisibleIndex by remember { derivedStateOf { listState.firstVisibleItemIndex } }
+
     Box(modifier = modifier.fillMaxSize()) {
-        // Exact Stage Select backdrop with Stage 1 ("1.Chhota Bheem Aur Krishna") on the left
+        // Blurred sunlit Dholakpur horizon backdrop so every uniform stage poster stands out vividly
         Image(
-            painter = painterResource(id = R.drawable.img_stages_exact),
-            contentDescription = "Select Stage",
-            contentScale = ContentScale.FillBounds,
-            modifier = Modifier.fillMaxSize()
+            painter = painterResource(id = R.drawable.img_arena_sunlit_cliff_1797672131511),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .blur(16.dp)
         )
-
-        androidx.compose.foundation.layout.BoxWithConstraints(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            val w = maxWidth
-            val h = maxHeight
-
-            // Stage 1: "1. Chhota Bheem Aur Krishna" poster card & title hotspot
-            HomeHotspot(
-                xFrac = 0.075f,
-                yFrac = 0.165f,
-                wFrac = 0.255f,
-                hFrac = 0.785f,
-                parentW = w,
-                parentH = h,
-                testTag = "btn_stage_krishna",
-                contentDesc = STAGE_NAME_KRISHNA,
-                onClick = { onSelectStage(STAGE_ID_KRISHNA) }
-            )
-
-            // Stage 2 Poster Card: "2. Chhota Bheem aur Krishna patliputra city of dead"
-            Box(
-                modifier = Modifier
-                    .offset(x = w * 0.335f, y = h * 0.184f)
-                    .size(width = w * 0.185f, height = h * 0.638f)
-                    .border(1.5.dp, Color(0xCCFFE082), RoundedCornerShape(4.dp))
-                    .clip(RoundedCornerShape(4.dp))
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_stage_patliputra),
-                    contentDescription = STAGE_NAME_PATLIPUTRA,
-                    contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-
-            // Stage 2 matching bold white + pink-outlined title directly under Poster 2
-            Box(
-                modifier = Modifier
-                    .offset(x = w * 0.324f, y = h * 0.830f)
-                    .size(width = w * 0.207f, height = h * 0.150f),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                OutlinedArcadeText(
-                    text = "2.$STAGE_NAME_PATLIPUTRA",
-                    fontSize = 11.sp,
-                    fillColor = Color.White,
-                    strokeColor = Color(0xFFFF1E5A),
-                    strokeWidth = 5.5f,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 3,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            // Stage 2 full-column touch hotspot
-            HomeHotspot(
-                xFrac = 0.325f,
-                yFrac = 0.165f,
-                wFrac = 0.205f,
-                hFrac = 0.805f,
-                parentW = w,
-                parentH = h,
-                testTag = "btn_stage_patliputra",
-                contentDesc = STAGE_NAME_PATLIPUTRA,
-                onClick = { onSelectStage(STAGE_ID_PATLIPUTRA) }
-            )
-
-            // Stage 3 Poster Card: "3. Chhota Bheem Vs Aliens"
-            Box(
-                modifier = Modifier
-                    .offset(x = w * 0.542f, y = h * 0.184f)
-                    .size(width = w * 0.185f, height = h * 0.638f)
-                    .border(1.5.dp, Color(0xCC76FF03), RoundedCornerShape(4.dp))
-                    .clip(RoundedCornerShape(4.dp))
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_stage_aliens),
-                    contentDescription = STAGE_NAME_ALIENS,
-                    contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-
-            // Stage 3 matching bold white + pink-outlined title directly under Poster 3
-            Box(
-                modifier = Modifier
-                    .offset(x = w * 0.531f, y = h * 0.830f)
-                    .size(width = w * 0.207f, height = h * 0.150f),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                OutlinedArcadeText(
-                    text = "3.$STAGE_NAME_ALIENS",
-                    fontSize = 11.5.sp,
-                    fillColor = Color.White,
-                    strokeColor = Color(0xFFFF1E5A),
-                    strokeWidth = 5.5f,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 3,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            // Stage 3 full-column touch hotspot
-            HomeHotspot(
-                xFrac = 0.532f,
-                yFrac = 0.165f,
-                wFrac = 0.205f,
-                hFrac = 0.805f,
-                parentW = w,
-                parentH = h,
-                testTag = "btn_stage_aliens",
-                contentDesc = STAGE_NAME_ALIENS,
-                onClick = { onSelectStage(STAGE_ID_ALIENS) }
-            )
-
-            // Stage 4 Poster Card: "4. Chhota Bheem Journey to Petra"
-            Box(
-                modifier = Modifier
-                    .offset(x = w * 0.749f, y = h * 0.184f)
-                    .size(width = w * 0.185f, height = h * 0.638f)
-                    .border(1.5.dp, Color(0xCCD4A359), RoundedCornerShape(4.dp))
-                    .clip(RoundedCornerShape(4.dp))
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_stage_petra),
-                    contentDescription = STAGE_NAME_PETRA,
-                    contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-
-            // Stage 4 matching bold white + pink-outlined title directly under Poster 4
-            Box(
-                modifier = Modifier
-                    .offset(x = w * 0.738f, y = h * 0.830f)
-                    .size(width = w * 0.207f, height = h * 0.150f),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                OutlinedArcadeText(
-                    text = "4.$STAGE_NAME_PETRA",
-                    fontSize = 11.5.sp,
-                    fillColor = Color.White,
-                    strokeColor = Color(0xFFFF1E5A),
-                    strokeWidth = 5.5f,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 3,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            // Stage 4 full-column touch hotspot
-            HomeHotspot(
-                xFrac = 0.739f,
-                yFrac = 0.165f,
-                wFrac = 0.205f,
-                hFrac = 0.805f,
-                parentW = w,
-                parentH = h,
-                testTag = "btn_stage_petra",
-                contentDesc = STAGE_NAME_PETRA,
-                onClick = { onSelectStage(STAGE_ID_PETRA) }
-            )
-        }
-
-        // Glossy Sky-Blue Back button in top-right open area
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0x990A1C33), Color(0x880B2A3C), Color(0xCC06111F))
+                    )
+                )
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(14.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            GlossyCircleButton(
-                sizeDp = 48.dp,
-                topColor = Color(0xFF63C3FF),
-                bottomColor = Color(0xFF1975C9),
-                lipColor = Color(0xFF0C4887),
-                borderColor = Color(0xFF072B52),
-                testTag = "btn_stages_back",
-                contentDesc = "Back",
-                onClick = onBackHome,
-                modifier = Modifier.align(Alignment.TopEnd)
+            // Top Header: Iconic "Stages :-" title + Swipe indicator + Back button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = Color.White,
-                    modifier = Modifier.size(26.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedArcadeText(
+                        text = "Stages :-",
+                        fontSize = 26.sp,
+                        fillColor = Color.White,
+                        strokeColor = Color(0xFFFF1E5A),
+                        strokeWidth = 7f,
+                        fontWeight = FontWeight.Black
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0x990B1A2E))
+                            .border(1.2.dp, Color(0xAAFFE082), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = null,
+                            tint = Color(0xFFFFEA8A),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "SWIPE LEFT / RIGHT",
+                            color = Color(0xFFFFF5C0),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 10.sp
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = Color(0xFFFFEA8A),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+
+                GlossyCircleButton(
+                    sizeDp = 48.dp,
+                    topColor = Color(0xFF63C3FF),
+                    bottomColor = Color(0xFF1975C9),
+                    lipColor = Color(0xFF0C4887),
+                    borderColor = Color(0xFF072B52),
+                    testTag = "btn_stages_back",
+                    contentDesc = "Back",
+                    onClick = onBackHome
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
+
+            // Middle: Swipeable LazyRow with ALL Stage Posters arranged in the EXACT SAME SIZE!
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                val posterHeight = (maxHeight - 56.dp).coerceIn(115.dp, 260.dp)
+                val cardWidth = posterHeight * 0.70f
+
+                LazyRow(
+                    state = listState,
+                    flingBehavior = snapBehavior,
+                    contentPadding = PaddingValues(horizontal = 44.dp),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    itemsIndexed(stages, key = { _, st -> st.id }) { _, stage ->
+                        val accentColor = when (stage.id) {
+                            STAGE_ID_KRISHNA -> Color(0xFFFFD84D)
+                            STAGE_ID_PATLIPUTRA -> Color(0xFFFFE082)
+                            STAGE_ID_ALIENS -> Color(0xFF76FF03)
+                            STAGE_ID_PETRA -> Color(0xFFD4A359)
+                            STAGE_ID_MAYANAGARI -> Color(0xFFE040FB)
+                            STAGE_ID_SHAOLIN -> Color(0xFFFFB74D)
+                            else -> Color(0xFFFFD84D)
+                        }
+                        StageCarouselCard(
+                            stage = stage,
+                            cardWidth = cardWidth,
+                            posterHeight = posterHeight,
+                            accentColor = accentColor,
+                            onClick = { onSelectStage(stage.id) }
+                        )
+                    }
+                }
+
+                // Left quick-swipe arrow button when scrolled right
+                if (canScrollLeft) {
+                    GlossyCircleButton(
+                        sizeDp = 44.dp,
+                        topColor = Color(0xCC2C4F82),
+                        bottomColor = Color(0xCC12284B),
+                        lipColor = Color(0xFF0A162B),
+                        borderColor = Color(0xAAFFE082),
+                        testTag = "btn_stages_scroll_left",
+                        contentDesc = "Previous Stage",
+                        onClick = {
+                            scope.launch {
+                                listState.animateScrollToItem((firstVisibleIndex - 1).coerceAtLeast(0))
+                            }
+                        },
+                        modifier = Modifier.align(Alignment.CenterStart)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = "Previous",
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                }
+
+                // Right quick-swipe arrow button when more stages exist to the right
+                if (canScrollRight) {
+                    GlossyCircleButton(
+                        sizeDp = 44.dp,
+                        topColor = Color(0xCC2C4F82),
+                        bottomColor = Color(0xCC12284B),
+                        lipColor = Color(0xFF0A162B),
+                        borderColor = Color(0xAAFFE082),
+                        testTag = "btn_stages_scroll_right",
+                        contentDesc = "Next Stage",
+                        onClick = {
+                            scope.launch {
+                                listState.animateScrollToItem((firstVisibleIndex + 1).coerceAtMost(stages.lastIndex))
+                            }
+                        },
+                        modifier = Modifier.align(Alignment.CenterEnd)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Next",
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                }
+            }
+
+            // Bottom: Interactive page dots for quick jumping across all 5 stages
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                stages.forEachIndexed { idx, stage ->
+                    val isFocused = idx == firstVisibleIndex
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable {
+                                scope.launch { listState.animateScrollToItem(idx) }
+                            }
+                            .padding(horizontal = 5.dp, vertical = 4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .height(8.dp)
+                                .width(if (isFocused) 24.dp else 10.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(if (isFocused) Color(0xFFFFD84D) else Color(0x66FFFFFF))
+                                .border(
+                                    width = 1.dp,
+                                    color = if (isFocused) Color(0xFFFF1E5A) else Color.Transparent,
+                                    shape = RoundedCornerShape(4.dp)
+                                )
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StageCarouselCard(
+    stage: StageDef,
+    cardWidth: Dp,
+    posterHeight: Dp,
+    accentColor: Color,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .width(cardWidth + 14.dp)
+            .minimumInteractiveComponentSize()
+            .testTag("btn_stage_${stage.id}")
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = cardWidth, height = posterHeight)
+                .shadow(10.dp, RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(10.dp))
+                .border(2.5.dp, accentColor, RoundedCornerShape(10.dp))
+                .background(Color(0xFF0E1D3B))
+        ) {
+            Image(
+                painter = painterResource(id = stage.posterRes),
+                contentDescription = stage.name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            // Stage number badge in top-left corner
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xDD0D1628))
+                    .border(1.2.dp, accentColor, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 7.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = "${stage.number}",
+                    color = accentColor,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 11.sp
                 )
             }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            OutlinedArcadeText(
+                text = "${stage.number}.${stage.name}",
+                fontSize = 10.5.sp,
+                fillColor = Color.White,
+                strokeColor = Color(0xFFFF1E5A),
+                strokeWidth = 5f,
+                fontWeight = FontWeight.Black,
+                maxLines = 3,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
@@ -667,23 +783,33 @@ fun AdventureLevelSelectOverlay(
                 Column(modifier = Modifier.weight(1f)) {
                     val isAlienStage = hud.stageId == STAGE_ID_ALIENS
                     val isPetraStage = hud.stageId == STAGE_ID_PETRA
+                    val isMayanagariStage = hud.stageId == STAGE_ID_MAYANAGARI
+                    val isShaolinStage = hud.stageId == STAGE_ID_SHAOLIN
                     val isKytoBoss = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.KYTO }
                     val isPetraBoss = chosenDef.isBossLevel && isPetraStage
-                    val isSoulBoss = !isAlienStage && !isPetraStage && chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.KIRMADA_SOUL }
+                    val isShaolinBoss = chosenDef.isBossLevel && isShaolinStage
+                    val isDualMayanagariBoss = isMayanagariStage && chosenDef.isBossLevel
+                    val isSoulBoss = !isAlienStage && !isPetraStage && !isMayanagariStage && !isShaolinStage && chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.KIRMADA_SOUL }
                     val isKalaHathBoss = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.KALA_HATH }
+                    val isKaifuBoss = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.KAIFU }
                     OutlinedArcadeText(
                         text = when {
+                            isDualMayanagariBoss -> "LVL 20 • DUAL BOSS: MAYANDRI & KIRMADA"
+                            isKaifuBoss -> "LVL 20 • FINAL BOSS: KAIFU"
                             isKalaHathBoss -> "LVL 20 • FINAL BOSS: KALA HATH"
                             isKytoBoss -> "LVL 20 • FINAL BOSS: KYTO"
                             isPetraBoss -> "LVL 20 • FINAL BOSS: PETRA BOSS ARENA"
+                            isShaolinBoss -> "LVL 20 • FINAL BOSS: SHAOLIN BOSS ARENA"
                             isSoulBoss -> "LVL 20 • FINAL BOSS: KIRMADA (SOUL)"
                             chosenDef.isBossLevel -> "LVL 20 • FINAL BOSS: KIRMADA"
                             else -> "LVL ${chosenDef.levelNumber} • ${chosenDef.title}"
                         },
                         fontSize = 15.sp,
                         fillColor = when {
+                            isDualMayanagariBoss -> Color(0xFFF3B5FF)
+                            isKaifuBoss -> Color(0xFFFF8A65)
                             isKytoBoss -> Color(0xFFB9F6CA)
-                            isPetraBoss -> Color(0xFFFFE0B2)
+                            isPetraBoss || isShaolinBoss -> Color(0xFFFFE0B2)
                             isSoulBoss -> Color(0xFFE1BEE7)
                             chosenDef.isBossLevel -> Color(0xFFFFB4A2)
                             else -> Color(0xFFFFEA8A)
@@ -692,19 +818,30 @@ fun AdventureLevelSelectOverlay(
                     )
                     val hasPetraSoldiers = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.PETRA_SOLDIER }
                     val hasBazir = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.BAZIR }
+                    val hasKaifuSoldiers = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.KAIFU_SOLDIER }
+                    val hasMaskedSoldiers = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.MASKED_SOLDIER }
+                    val hasZombies = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.ZOMBIE }
+                    val hasDaanavs = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.DAANAV }
                     val enemyPlural = when {
+                        hasKaifuSoldiers && hasMaskedSoldiers -> "Kaifu's & Masked Soldiers"
+                        hasMaskedSoldiers -> "Masked Soldiers"
+                        hasKaifuSoldiers -> "Kaifu's Soldiers"
                         hasPetraSoldiers && hasBazir -> "Soldiers & Bazir"
                         hasBazir -> "Bazir (Petra)"
                         hasPetraSoldiers -> "Petra's Soldiers"
                         chosenDef.enemySpawns.any { it.enemyKind.isAlien() } -> "Aliens"
-                        chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.ZOMBIE } -> "Zombies"
+                        hasZombies && hasDaanavs -> "Zombies & Daanavs"
+                        hasZombies -> "Zombies"
                         else -> "Daanavs"
                     }
                     Text(
                         text = when {
+                            isDualMayanagariBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Mayandri (200 HP) & Kirmada (150 HP)"
+                            isKaifuBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kaifu (500 HP • Punch & Kick)"
                             isKalaHathBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kala Hath (200 HP • Sword & Fists)"
                             isKytoBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kyto (200 HP • Triple Gun)"
                             isPetraBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Petra Boss Arena"
+                            isShaolinBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Shaolin Boss Arena"
                             isSoulBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kirmada (Soul) (200 HP)"
                             chosenDef.isBossLevel -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kirmada (150 HP)"
                             else -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural • ${chosenDef.pits.size} Pits • ${chosenDef.spikes.size} Spikes"
@@ -863,8 +1000,15 @@ private fun ProgressiveLevelTile(
                         strokeWidth = 4f
                     )
                 }
+                val hasMayandri = lvl.enemySpawns.any { it.enemyKind == EnemyKind.MAYANDRI }
+                val hasKirmada = lvl.enemySpawns.any { it.enemyKind == EnemyKind.KIRMADA }
                 Text(
                     text = when {
+                        hasMayandri && hasKirmada -> "DUAL BOSS"
+                        hasMayandri -> "MAYANDRI"
+                        lvl.enemySpawns.any { it.enemyKind == EnemyKind.KAIFU } -> "KAIFU"
+                        lvl.enemySpawns.any { it.enemyKind == EnemyKind.KALA_HATH } -> "KALA HATH"
+                        lvl.enemySpawns.firstOrNull { it.isBoss }?.name == "SHAOLIN BOSS" -> "SHAOLIN BOSS"
                         lvl.enemySpawns.firstOrNull { it.isBoss }?.name == "PETRA BOSS" -> "PETRA BOSS"
                         lvl.enemySpawns.any { it.enemyKind == EnemyKind.KYTO } -> "KYTO"
                         lvl.enemySpawns.any { it.enemyKind == EnemyKind.KIRMADA_SOUL } -> "SOUL BOSS"
@@ -1019,38 +1163,74 @@ private fun ShopItemCard(
 private fun CharacterModalContent(
     hud: AdventureHudSnapshot,
     onHeroAction: (String) -> Boolean,
+    onToggleTeammate: (String) -> Boolean,
+    onSetAllTeammates: (Boolean) -> Unit,
     onOpenDuel: () -> Unit,
     onClose: () -> Unit
 ) {
-    // Hero Category (Dholakpur team: Bheem + 6 lockable Heroes at 20 coins each!)
+    // Hero Category (Dholakpur team: Bheem + 6 lockable Heroes that can join as teammates!)
     val heroRoster = remember {
         com.example.game.model.PlayableHeroes.filter { it.id != "ryu" }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ModalHeader("CHARACTERS", onClose)
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        ModalHeader("CHARACTERS & TEAMMATES", onClose)
 
-        // Category Header + Live Coin Balance
+        // Category Header + Team Controls + Live Coin Balance
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "HEROES (Unlock 20 Coins Each)",
+                text = "TEAMMATES WITH BHEEM: ${hud.activeTeammateIds.size}",
                 color = Color(0xFFFFEA8A),
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 11.sp
+                fontSize = 10.5.sp
             )
-            HudStatPill {
-                StarDollarCoin(sizeDp = 18.dp)
-                Spacer(modifier = Modifier.width(4.dp))
-                OutlinedArcadeText(
-                    text = "${hud.totalSavedCoins}",
-                    fontSize = 13.sp,
-                    fillColor = Color(0xFFFFF59D),
-                    strokeColor = Color(0xFF3E2400),
-                    strokeWidth = 4f
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                GlossyPillButton(
+                    heightDp = 28.dp,
+                    topColor = Color(0xFF7BE85A),
+                    bottomColor = Color(0xFF289C2A),
+                    lipColor = Color(0xFF155E17),
+                    borderColor = Color(0xFF0E3D0F),
+                    cornerDp = 8.dp,
+                    horizontalPadding = 8.dp,
+                    testTag = "btn_team_all_on",
+                    onClick = { onSetAllTeammates(true) }
+                ) {
+                    Text("ALL ON", color = Color.White, fontWeight = FontWeight.Black, fontSize = 9.5.sp)
+                }
+                GlossyPillButton(
+                    heightDp = 28.dp,
+                    topColor = Color(0xFF90A4AE),
+                    bottomColor = Color(0xFF546E7A),
+                    lipColor = Color(0xFF37474F),
+                    borderColor = Color(0xFF1C262B),
+                    cornerDp = 8.dp,
+                    horizontalPadding = 8.dp,
+                    testTag = "btn_team_solo",
+                    onClick = { onSetAllTeammates(false) }
+                ) {
+                    Text("SOLO", color = Color.White, fontWeight = FontWeight.Black, fontSize = 9.5.sp)
+                }
+                HudStatPill {
+                    StarDollarCoin(sizeDp = 16.dp)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    OutlinedArcadeText(
+                        text = "${hud.totalSavedCoins}",
+                        fontSize = 12.sp,
+                        fillColor = Color(0xFFFFF59D),
+                        strokeColor = Color(0xFF3E2400),
+                        strokeWidth = 4f
+                    )
+                }
             }
         }
 
@@ -1059,13 +1239,16 @@ private fun CharacterModalContent(
             items(heroRoster, key = { it.id }) { hero ->
                 val isUnlocked = hero.id in hud.unlockedHeroIds
                 val isSelected = hud.selectedHeroId == hero.id
+                val isTeammateActive = hero.id in hud.activeTeammateIds
                 val canAfford = hud.totalSavedCoins >= hero.unlockCostCoins
                 HeroRosterCard(
                     hero = hero,
                     isUnlocked = isUnlocked,
                     isSelected = isSelected,
+                    isTeammateActive = isTeammateActive,
                     canAfford = canAfford,
-                    onClick = { onHeroAction(hero.id) }
+                    onClick = { onHeroAction(hero.id) },
+                    onToggleTeammate = { onToggleTeammate(hero.id) }
                 )
             }
         }
@@ -1105,13 +1288,28 @@ private fun CharacterModalContent(
                     RosterChip("KYTO", "5 ft • 200 HP • 15x3", R.drawable.sprite_kyto, Color(0xFFFF6D00), Modifier.width(108.dp))
                 }
                 item {
-                    RosterChip("PETRA'S SOLDIER", "6 ft • 20 HP • 10W", R.drawable.sprite_petra_soldier_stance, Color(0xFFD4A359), Modifier.width(114.dp))
+                    RosterChip("PETRA'S SOLDIER", "5 ft • 20 HP • 10W", R.drawable.sprite_petra_soldier_stance, Color(0xFFD4A359), Modifier.width(114.dp))
                 }
                 item {
                     RosterChip("BAZIR (PETRA)", "6 ft • 30 HP • 12D", R.drawable.sprite_bazir_stance, Color(0xFFFF9800), Modifier.width(114.dp))
                 }
                 item {
                     RosterChip("KALA HATH", "6 ft • 200HP • 16D", R.drawable.sprite_kala_hath_stance, Color(0xFFFF5E42), Modifier.width(114.dp))
+                }
+                item {
+                    RosterChip("MAYANDRI", "5 ft • 200HP • 20D", R.drawable.sprite_mayandri_stance, Color(0xFFE040FB), Modifier.width(110.dp))
+                }
+                item {
+                    RosterChip("BLACK PANTHER", "4 ft • Beast • 20D", R.drawable.sprite_black_panther, Color(0xFFD500F9), Modifier.width(114.dp))
+                }
+                item {
+                    RosterChip("KAIFU'S SOLDIER", "5 ft • 30 HP • 17D", R.drawable.sprite_kaifu_soldier_stance, Color(0xFFEF5350), Modifier.width(118.dp))
+                }
+                item {
+                    RosterChip("MASKED SOLDIER", "5 ft • 30 HP • 17W", R.drawable.sprite_masked_soldier_stance, Color(0xFFFFB74D), Modifier.width(118.dp))
+                }
+                item {
+                    RosterChip("KAIFU", "6 ft • 500 HP • 25D", R.drawable.sprite_kaifu_stance, Color(0xFFD32F2F), Modifier.width(114.dp))
                 }
                 item {
                     RosterChip("KIRMADA SOUL", "6.5ft • 200HP • 20D", R.drawable.sprite_kirmada_soul_stance, Color(0xFFCE93D8), Modifier.width(114.dp))
@@ -1144,8 +1342,10 @@ private fun HeroRosterCard(
     hero: com.example.game.model.HeroProfile,
     isUnlocked: Boolean,
     isSelected: Boolean,
+    isTeammateActive: Boolean,
     canAfford: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onToggleTeammate: () -> Unit
 ) {
     val accent = Color(hero.accentHex)
     val hLabel = if (hero.heightFeet % 1f == 0f) "${hero.heightFeet.toInt()} ft" else "${hero.heightFeet} ft"
@@ -1160,11 +1360,11 @@ private fun HeroRosterCard(
             .clip(RoundedCornerShape(14.dp))
             .background(if (isSelected) Color(0xEE2B4478) else Color(0xCC11203B))
             .border(if (isSelected) 2.5.dp else 1.5.dp, if (isSelected) Color(0xFFFFE042) else accent, RoundedCornerShape(14.dp))
-            .padding(7.dp),
+            .padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Box(modifier = Modifier.height(54.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.height(44.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
             Image(
                 painter = painterResource(id = hero.portraitRes),
                 contentDescription = hero.name,
@@ -1178,13 +1378,13 @@ private fun HeroRosterCard(
                         .align(Alignment.TopEnd)
                         .clip(CircleShape)
                         .background(Color(0xCC0D1424))
-                        .padding(4.dp)
+                        .padding(3.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Lock,
                         contentDescription = "Locked",
                         tint = Color(0xFFFFD84D),
-                        modifier = Modifier.size(13.dp)
+                        modifier = Modifier.size(12.dp)
                     )
                 }
             }
@@ -1194,19 +1394,19 @@ private fun HeroRosterCard(
             text = hero.name,
             color = if (isUnlocked) accent else Color(0xFFB0BEC5),
             fontWeight = FontWeight.Black,
-            fontSize = 10.5.sp,
+            fontSize = 10.sp,
             maxLines = 1
         )
         Text(
-            text = "$hLabel • ${hero.maxHp.toInt()} HP\n$dmgLabel",
+            text = "$hLabel • ${hero.maxHp.toInt()}HP • $dmgLabel",
             color = Color.White,
-            fontSize = 8.5.sp,
+            fontSize = 8.sp,
             textAlign = TextAlign.Center,
-            lineHeight = 10.5.sp
+            maxLines = 1
         )
 
         GlossyPillButton(
-            heightDp = 30.dp,
+            heightDp = 28.dp,
             topColor = when {
                 isSelected -> Color(0xFF7BE85A)
                 isUnlocked -> Color(0xFF63C3FF)
@@ -1226,8 +1426,8 @@ private fun HeroRosterCard(
                 else -> Color(0xFF263238)
             },
             borderColor = Color(0xFF0B1320),
-            cornerDp = 9.dp,
-            horizontalPadding = 8.dp,
+            cornerDp = 8.dp,
+            horizontalPadding = 6.dp,
             testTag = "btn_hero_action_${hero.id}",
             onClick = {
                 if (isUnlocked || canAfford) onClick()
@@ -1236,10 +1436,10 @@ private fun HeroRosterCard(
         ) {
             if (isUnlocked) {
                 Text(
-                    text = if (isSelected) "ACTIVE" else "SELECT",
+                    text = if (isSelected) "CONTROLLED" else "CONTROL",
                     color = Color.White,
                     fontWeight = FontWeight.Black,
-                    fontSize = 10.sp
+                    fontSize = 9.5.sp
                 )
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -1248,9 +1448,31 @@ private fun HeroRosterCard(
                         text = "${hero.unlockCostCoins} $",
                         color = Color(0xFF2B1800),
                         fontWeight = FontWeight.Black,
-                        fontSize = 10.5.sp
+                        fontSize = 10.sp
                     )
                 }
+            }
+        }
+
+        if (isUnlocked && !isSelected) {
+            GlossyPillButton(
+                heightDp = 26.dp,
+                topColor = if (isTeammateActive) Color(0xFFFFEA70) else Color(0xFF546E7A),
+                bottomColor = if (isTeammateActive) Color(0xFFFFA000) else Color(0xFF37474F),
+                lipColor = if (isTeammateActive) Color(0xFFB35C00) else Color(0xFF1C262B),
+                borderColor = Color(0xFF0B1320),
+                cornerDp = 8.dp,
+                horizontalPadding = 6.dp,
+                testTag = "btn_teammate_toggle_${hero.id}",
+                onClick = onToggleTeammate,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = if (isTeammateActive) "TEAMMATE ON" else "TEAM OFF",
+                    color = if (isTeammateActive) Color(0xFF2B1800) else Color(0xFFCFD8DC),
+                    fontWeight = FontWeight.Black,
+                    fontSize = 8.5.sp
+                )
             }
         }
     }
@@ -1556,27 +1778,28 @@ fun AdventureHud(
                 }
             }
 
-            // Center: Level Progress Bar OR Level 5 Boss HP Bar!
+            // Center: Level Progress Bar OR Level 20 Boss (and Dual Boss) HP Bars!
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(top = 2.dp)
             ) {
                 if (hud.bossActive) {
-                    val isSoulForm = hud.bossName.contains("SOUL")
+                    val isMysticForm = hud.bossName.contains("SOUL") || hud.bossName.contains("MAYANDRI") || hud.bossName.contains("PANTHER")
+                    val dualBoss = hud.secondBossActive
                     OutlinedArcadeText(
-                        text = hud.bossName,
-                        fontSize = 14.sp,
-                        fillColor = if (isSoulForm) Color(0xFFE1BEE7) else Color(0xFFFFB4A2),
-                        strokeWidth = 5f
+                        text = "${hud.bossName} (${hud.bossHpCurrent}/${hud.bossHpMax})",
+                        fontSize = if (dualBoss) 11.sp else 13.sp,
+                        fillColor = if (isMysticForm) Color(0xFFE1BEE7) else Color(0xFFFFB4A2),
+                        strokeWidth = 4.5f
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Box(
                         modifier = Modifier
                             .width(196.dp)
-                            .height(15.dp)
+                            .height(if (dualBoss) 11.dp else 15.dp)
                             .clip(RoundedCornerShape(7.dp))
-                            .background(if (isSoulForm) Color(0xEE22082E) else Color(0xEE2B0909))
-                            .border(2.dp, if (isSoulForm) Color(0xFFE040FB) else Color(0xFFFFD600), RoundedCornerShape(7.dp))
+                            .background(if (isMysticForm) Color(0xEE22082E) else Color(0xEE2B0909))
+                            .border(2.dp, if (isMysticForm) Color(0xFFE040FB) else Color(0xFFFFD600), RoundedCornerShape(7.dp))
                     ) {
                         Box(
                             modifier = Modifier
@@ -1584,7 +1807,7 @@ fun AdventureHud(
                                 .fillMaxHeight()
                                 .background(
                                     Brush.horizontalGradient(
-                                        colors = if (isSoulForm) {
+                                        colors = if (isMysticForm) {
                                             listOf(Color(0xFF7B1FA2), Color(0xFFE040FB))
                                         } else {
                                             listOf(Color(0xFFFF5E42), Color(0xFFFFD800))
@@ -1593,7 +1816,40 @@ fun AdventureHud(
                                 )
                         )
                     }
-                    OutlinedArcadeText("${hud.bossHpCurrent}/${hud.bossHpMax}", fontSize = 11.sp, fillColor = Color.White, strokeWidth = 4f)
+                    if (dualBoss) {
+                        Spacer(modifier = Modifier.height(3.dp))
+                        val isSecondMystic = hud.secondBossName.contains("MAYANDRI") || hud.secondBossName.contains("PANTHER") || hud.secondBossName.contains("SOUL")
+                        OutlinedArcadeText(
+                            text = "${hud.secondBossName} (${hud.secondBossHpCurrent}/${hud.secondBossHpMax})",
+                            fontSize = 11.sp,
+                            fillColor = if (isSecondMystic) Color(0xFFE1BEE7) else Color(0xFFFFB4A2),
+                            strokeWidth = 4.5f
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(196.dp)
+                                .height(11.dp)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(if (isSecondMystic) Color(0xEE22082E) else Color(0xEE2B0909))
+                                .border(2.dp, if (isSecondMystic) Color(0xFFE040FB) else Color(0xFFFFD600), RoundedCornerShape(7.dp))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(hud.secondBossHpRatio)
+                                    .fillMaxHeight()
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            colors = if (isSecondMystic) {
+                                                listOf(Color(0xFF7B1FA2), Color(0xFFE040FB))
+                                            } else {
+                                                listOf(Color(0xFFFF5E42), Color(0xFFFFD800))
+                                            }
+                                        )
+                                    )
+                            )
+                        }
+                    }
                 } else {
                     OutlinedArcadeText("LVL ${hud.levelNumber} • ${hud.levelTitle}", fontSize = 11.sp, fillColor = Color(0xFFFFEA8A), strokeWidth = 4f)
                     Spacer(modifier = Modifier.height(3.dp))

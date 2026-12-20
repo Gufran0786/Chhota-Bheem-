@@ -231,6 +231,16 @@ object AdventureRenderer {
         val bazirAttack = sprites[R.drawable.sprite_bazir_attack]
         val kalaHathStance = sprites[R.drawable.sprite_kala_hath_stance]
         val kalaHathAttack = sprites[R.drawable.sprite_kala_hath_attack]
+        val mayandriStance = sprites[R.drawable.sprite_mayandri_stance]
+        val mayandriAttack = sprites[R.drawable.sprite_mayandri_attack]
+        val blackPantherBmp = sprites[R.drawable.sprite_black_panther]
+        val kaifuSoldierStance = sprites[R.drawable.sprite_kaifu_soldier_stance]
+        val kaifuSoldierAttack = sprites[R.drawable.sprite_kaifu_soldier_attack]
+        val maskedSoldierStance = sprites[R.drawable.sprite_masked_soldier_stance]
+        val maskedSoldierAttack = sprites[R.drawable.sprite_masked_soldier_attack]
+        val kaifuStance = sprites[R.drawable.sprite_kaifu_stance]
+        val kaifuPunch = sprites[R.drawable.sprite_kaifu_punch]
+        val kaifuKick = sprites[R.drawable.sprite_kaifu_kick]
         val kytoBmp = sprites[R.drawable.sprite_kyto]
         val kirmadaSoulStance = sprites[R.drawable.sprite_kirmada_soul_stance]
         val kirmadaSoulAttack = sprites[R.drawable.sprite_kirmada_soul_attack]
@@ -243,6 +253,16 @@ object AdventureRenderer {
                 EnemyKind.KYTO -> kytoBmp
                 EnemyKind.KIRMADA_SOUL -> if (isAtk) kirmadaSoulAttack else kirmadaSoulStance
                 EnemyKind.KIRMADA -> if (isAtk) kirmadaAttack else kirmadaStance
+                EnemyKind.MAYANDRI -> if (isAtk) mayandriAttack else mayandriStance
+                EnemyKind.BLACK_PANTHER -> blackPantherBmp
+                EnemyKind.KAIFU_SOLDIER -> if (isAtk) kaifuSoldierAttack else kaifuSoldierStance
+                EnemyKind.MASKED_SOLDIER -> if (isAtk) maskedSoldierAttack else maskedSoldierStance
+                EnemyKind.KAIFU -> when {
+                    !isAtk -> kaifuStance
+                    e.move == MoveId.KICK_1 || e.move == MoveId.KICK_2 ||
+                        e.move == MoveId.FLYING_KICK || e.move == MoveId.SWEEP -> kaifuKick
+                    else -> kaifuPunch
+                }
                 EnemyKind.PETRA_SOLDIER -> if (isAtk) petraSoldierAttack else petraSoldierStance
                 EnemyKind.BAZIR -> if (isAtk) bazirAttack else bazirStance
                 EnemyKind.KALA_HATH -> if (isAtk) kalaHathAttack else kalaHathStance
@@ -253,6 +273,14 @@ object AdventureRenderer {
                 EnemyKind.DAANAV -> if (isAtk) daanavAttack else daanavStance
             } ?: continue
             drawEnemyFighter(e, bmp, engine.worldTime, ::worldToScreen, ppm)
+        }
+
+        // 8.8. Teammate Companions (all unlocked active Dholakpur heroes fighting alongside Bheem)
+        for (comp in engine.companions) {
+            if (comp.x < minVisX - 3f || comp.x > maxVisX + 3f) continue
+            sprites[comp.stanceSpriteRes]?.let { cBmp ->
+                drawCompanion(comp, cBmp, engine.worldTime, ::worldToScreen, ppm)
+            }
         }
 
         // 9. Active Player Hero (4 ft Bheem / Chutki / 5 ft Kaliya / 6 ft Soldier / 3 ft Dholu & Bholu, Raju, Jaggu!)
@@ -1079,7 +1107,9 @@ object AdventureRenderer {
             val pulse = 0.85f + 0.15f * sin(t * 7f)
             val auraColors = when (e.enemyKind) {
                 EnemyKind.KYTO -> listOf(Color(0x6676FF03), Color(0x33FF6D00), Color.Transparent)
-                EnemyKind.KIRMADA_SOUL -> listOf(Color(0x66CE42FF), Color(0x337B1FA2), Color.Transparent)
+                EnemyKind.KIRMADA_SOUL, EnemyKind.MAYANDRI -> listOf(Color(0x66CE42FF), Color(0x337B1FA2), Color.Transparent)
+                EnemyKind.BLACK_PANTHER -> listOf(Color(0x779C27B0), Color(0x44FF1744), Color.Transparent)
+                EnemyKind.KAIFU -> listOf(Color(0x66D32F2F), Color(0x33FFB300), Color.Transparent)
                 else -> listOf(Color(0x55FFEA00), Color(0x28FF5E00), Color.Transparent)
             }
             drawCircle(
@@ -1141,6 +1171,11 @@ object AdventureRenderer {
                 val enemyRig = when (e.enemyKind) {
                     EnemyKind.KIRMADA_SOUL -> SpriteRigCatalog.KIRMADA_SOUL
                     EnemyKind.KIRMADA -> SpriteRigCatalog.KIRMADA
+                    EnemyKind.MAYANDRI -> SpriteRigCatalog.MAYANDRI
+                    EnemyKind.BLACK_PANTHER -> SpriteRigCatalog.BLACK_PANTHER
+                    EnemyKind.KAIFU_SOLDIER -> SpriteRigCatalog.KAIFU_SOLDIER
+                    EnemyKind.MASKED_SOLDIER -> SpriteRigCatalog.MASKED_SOLDIER
+                    EnemyKind.KAIFU -> SpriteRigCatalog.KAIFU
                     EnemyKind.ZOMBIE -> SpriteRigCatalog.ZOMBIE
                     EnemyKind.ALIEN_BLUE, EnemyKind.ALIEN_RED -> SpriteRigCatalog.ALIEN_STOCKY
                     EnemyKind.ALIEN_GREEN -> SpriteRigCatalog.ALIEN_SLENDER
@@ -1213,7 +1248,7 @@ object AdventureRenderer {
                         center = Offset(tipX, tipY + baseH * bOff)
                     )
                 }
-            } else if (e.isBoss && e.enemyKind == EnemyKind.KIRMADA_SOUL && e.moveTime in 0.04f..0.28f) {
+            } else if (e.isBoss && (e.enemyKind == EnemyKind.KIRMADA_SOUL || e.enemyKind == EnemyKind.MAYANDRI) && e.moveTime in 0.02f..0.28f) {
                 val cp = (e.moveTime / 0.24f).coerceIn(0f, 1f)
                 val tipX = pivot.x + e.facing * baseH * 0.56f
                 val tipY = pivot.y - baseH * 0.54f
@@ -1226,7 +1261,7 @@ object AdventureRenderer {
                     radius = baseH * (0.14f + 0.24f * cp),
                     center = Offset(tipX, tipY)
                 )
-            } else if (e.isBoss && e.enemyKind == EnemyKind.KIRMADA && e.moveTime in 0.04f..0.28f) {
+            } else if (e.isBoss && e.enemyKind == EnemyKind.KIRMADA && e.moveTime in 0.02f..0.28f) {
                 val cp = (e.moveTime / 0.22f).coerceIn(0f, 1f)
                 val tipX = pivot.x + e.facing * baseH * 0.85f
                 val tipY = pivot.y - baseH * 0.777f
@@ -1238,6 +1273,23 @@ object AdventureRenderer {
                     ),
                     radius = baseH * (0.16f + 0.28f * cp),
                     center = Offset(tipX, tipY)
+                )
+            } else if (e.isBoss && (e.enemyKind == EnemyKind.BLACK_PANTHER || e.enemyKind == EnemyKind.KALA_HATH || e.enemyKind == EnemyKind.KAIFU || e.enemyKind == EnemyKind.MASKED_SOLDIER) && e.moveTime in 0.06f..0.34f) {
+                val alpha = (1f - (e.moveTime - 0.06f) / 0.28f).coerceIn(0.2f, 1f)
+                val arcCol = when (e.enemyKind) {
+                    EnemyKind.BLACK_PANTHER -> Color(0xFFE040FB)
+                    EnemyKind.KAIFU -> Color(0xFFFF3D00)
+                    EnemyKind.MASKED_SOLDIER -> Color(0xFFFFB74D)
+                    else -> Color(0xFFFF5E42)
+                }
+                drawArc(
+                    color = arcCol.copy(alpha = alpha),
+                    startAngle = if (e.facing > 0f) -68f else 112f,
+                    sweepAngle = 136f,
+                    useCenter = false,
+                    topLeft = Offset(pivot.x - baseH * 0.58f, pivot.y - baseH * 0.94f),
+                    size = Size(baseH * 1.16f, baseH * 0.88f),
+                    style = Stroke(width = 12f * alpha, cap = StrokeCap.Round)
                 )
             } else if (!e.isBoss && e.enemyKind.isAlien() && e.moveTime in 0.08f..0.34f) {
                 val tipX = pivot.x + e.facing * baseH * 0.56f
@@ -1264,6 +1316,8 @@ object AdventureRenderer {
                     EnemyKind.PETRA_SOLDIER -> Color(0xEEE2F1FF)
                     EnemyKind.BAZIR -> Color(0xEEFFAB40)
                     EnemyKind.KALA_HATH -> Color(0xFFFF5E42)
+                    EnemyKind.KAIFU_SOLDIER -> Color(0xEEEF5350)
+                    EnemyKind.MASKED_SOLDIER -> Color(0xEEFFB74D)
                     else -> Color(0xEEFFF5D1)
                 }
                 drawArc(
@@ -1274,6 +1328,139 @@ object AdventureRenderer {
                     topLeft = Offset(pivot.x - baseH * 0.55f, pivot.y - baseH * 0.96f),
                     size = Size(baseH * 1.1f, baseH * 0.9f),
                     style = Stroke(width = 11f * alpha, cap = StrokeCap.Round)
+                )
+            }
+        }
+    }
+
+    private fun DrawScope.drawCompanion(
+        comp: CompanionEntity,
+        bmp: ImageBitmap,
+        worldTime: Float,
+        worldToScreen: (Float, Float) -> Offset,
+        ppm: Float
+    ) {
+        val bodyScale = comp.bodyScale
+        val baseH = (2.15f * ppm * bodyScale).coerceAtLeast(36f)
+        val drawH = baseH / comp.stanceBodyFraction.coerceIn(0.55f, 1.2f)
+        val aspect = bmp.width.toFloat() / bmp.height.toFloat().coerceAtLeast(1f)
+        val drawW = drawH * aspect
+        val foot = worldToScreen(comp.x, comp.y)
+        val groundFoot = worldToScreen(comp.x, 0f)
+
+        val shScale = (1f - comp.y * 0.2f).coerceIn(0.28f, 1f)
+        val sw = 1.38f * ppm * shScale * bodyScale
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xAA0C0A06), Color.Transparent),
+                center = Offset(foot.x, groundFoot.y),
+                radius = sw * 0.5f
+            ),
+            topLeft = Offset(foot.x - sw * 0.5f, groundFoot.y - 6f),
+            size = Size(sw, 12f)
+        )
+
+        val motion = computeCharacterMotion(
+            move = comp.move,
+            moveTime = comp.moveTime,
+            moveDuration = 0.34f,
+            facing = comp.facing,
+            vy = comp.vy,
+            isRunning = comp.move == MoveId.WALK_FWD,
+            stridePhase = comp.stridePhase,
+            bodyScale = bodyScale,
+            blockImpactTimer = 0f,
+            landSquashTimer = 0f,
+            isKoDown = false,
+            koFallProgress = 0f,
+            koHasBounced = false,
+            ppm = ppm,
+            worldTime = worldTime + comp.heroId.hashCode() * 0.1f
+        )
+
+        val flip = if (comp.spriteFacesRight) {
+            if (comp.facing >= 0f) 1f else -1f
+        } else {
+            if (comp.facing >= 0f) -1f else 1f
+        }
+        val pivot = Offset(foot.x + motion.offX, foot.y + motion.offY)
+        val drawTopY = pivot.y - drawH * 0.5f
+        val rotPivot = Offset(0f, drawH * 0.5f)
+        val useCompLegs = comp.move == MoveId.WALK_FWD || comp.move == MoveId.JUMP
+
+        withTransform({
+            translate(left = pivot.x, top = drawTopY)
+            rotate(degrees = motion.rotDeg, pivot = rotPivot)
+            scale(scaleX = flip * motion.scaleX, scaleY = motion.scaleY, pivot = Offset(0f, drawH * 0.5f))
+        }) {
+            if (useCompLegs) {
+                drawArticulatedLegsSprite(
+                    bmp = bmp,
+                    rig = SpriteRigCatalog.forSpriteRes(comp.stanceSpriteRes),
+                    drawW = drawW,
+                    drawH = drawH,
+                    stridePhase = comp.stridePhase,
+                    strideIntensity = 1.0f,
+                    isJumping = comp.move == MoveId.JUMP,
+                    jumpVy = comp.vy,
+                    facesRightNaturally = comp.spriteFacesRight
+                )
+            } else {
+                drawImage(
+                    image = bmp,
+                    dstOffset = IntOffset((-drawW * 0.5f).roundToInt(), (-drawH * 0.5f).roundToInt()),
+                    dstSize = IntSize(drawW.roundToInt(), drawH.roundToInt())
+                )
+            }
+        }
+
+        // Companion attack VFX: Bhala spear thrust/cleave for Soldier, Kick/Punch arcs for all other teammates
+        if (comp.move.isAttack && comp.moveTime in 0.05f..0.30f) {
+            if (comp.usesSpear || comp.move == MoveId.HEAVY_SLASH) {
+                val spearArcR = baseH * 0.60f
+                val spearCx = pivot.x + comp.facing * baseH * 0.36f
+                val spearCy = pivot.y - baseH * 0.56f
+                drawArc(
+                    color = Color(0xFFE0F7FA).copy(alpha = 0.9f),
+                    startAngle = if (comp.facing > 0f) -65f else 115f,
+                    sweepAngle = 130f,
+                    useCenter = false,
+                    topLeft = Offset(spearCx - spearArcR, spearCy - spearArcR),
+                    size = Size(spearArcR * 2f, spearArcR * 2f),
+                    style = Stroke(width = 11f, cap = StrokeCap.Round)
+                )
+                drawLine(
+                    color = Color(0xFFFFD54F).copy(alpha = 0.92f),
+                    start = Offset(pivot.x + comp.facing * baseH * 0.12f, spearCy + baseH * 0.06f),
+                    end = Offset(pivot.x + comp.facing * baseH * 0.96f, spearCy - baseH * 0.05f),
+                    strokeWidth = 7f,
+                    cap = StrokeCap.Round
+                )
+            } else if (comp.move == MoveId.KICK_1) {
+                val arcR = baseH * 0.50f
+                val arcCx = pivot.x + comp.facing * baseH * 0.30f
+                val arcCy = pivot.y - baseH * 0.38f
+                drawArc(
+                    color = Color(0xFFFF9100).copy(alpha = 0.88f),
+                    startAngle = if (comp.facing > 0f) -70f else 110f,
+                    sweepAngle = 130f,
+                    useCenter = false,
+                    topLeft = Offset(arcCx - arcR, arcCy - arcR),
+                    size = Size(arcR * 2f, arcR * 2f),
+                    style = Stroke(width = 10f, cap = StrokeCap.Round)
+                )
+            } else {
+                val arcR = baseH * 0.44f
+                val arcCx = pivot.x + comp.facing * baseH * 0.28f
+                val arcCy = pivot.y - baseH * 0.52f
+                drawArc(
+                    color = Color(0xFFFFD84D).copy(alpha = 0.85f),
+                    startAngle = if (comp.facing > 0f) -55f else 125f,
+                    sweepAngle = 110f,
+                    useCenter = false,
+                    topLeft = Offset(arcCx - arcR, arcCy - arcR),
+                    size = Size(arcR * 2f, arcR * 2f),
+                    style = Stroke(width = 9f, cap = StrokeCap.Round)
                 )
             }
         }

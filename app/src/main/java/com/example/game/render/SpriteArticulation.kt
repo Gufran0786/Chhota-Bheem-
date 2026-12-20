@@ -146,6 +146,39 @@ object SpriteRigCatalog {
         hipOffsetX = 0.09f
     )
 
+    val MING = SpriteLegRig(
+        hipYFraction = 0.70f,
+        legSplitXFraction = 0.48f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 20f,
+        liftFraction = 0.085f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.045f,
+        hipOffsetX = 0.12f
+    )
+
+    val KEECHAK = SpriteLegRig(
+        hipYFraction = 0.70f,
+        legSplitXFraction = 0.52f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 19f,
+        liftFraction = 0.08f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.12f
+    )
+
+    val MANNU = SpriteLegRig(
+        hipYFraction = 0.72f,
+        legSplitXFraction = 0.52f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 21f,
+        liftFraction = 0.085f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.045f,
+        hipOffsetX = 0.12f
+    )
+
     val ZOMBIE = SpriteLegRig(
         hipYFraction = 0.59f,
         legSplitXFraction = 0.61f,
@@ -234,6 +267,62 @@ object SpriteRigCatalog {
         hipOffsetX = 0.13f
     )
 
+    val MAYANDRI = SpriteLegRig(
+        hipYFraction = 0.78f,
+        legSplitXFraction = 0.52f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 20f,
+        liftFraction = 0.08f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.11f
+    )
+
+    val BLACK_PANTHER = SpriteLegRig(
+        hipYFraction = 0.65f,
+        legSplitXFraction = 0.48f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 24f,
+        liftFraction = 0.09f,
+        upperOverlapY = 0.05f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.15f
+    )
+
+    val KAIFU_SOLDIER = SpriteLegRig(
+        hipYFraction = 0.72f,
+        legSplitXFraction = 0.57f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 21f,
+        liftFraction = 0.09f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.12f
+    )
+
+    val MASKED_SOLDIER = SpriteLegRig(
+        hipYFraction = 0.72f,
+        legSplitXFraction = 0.56f,
+        // Keeps Masked Soldier's vertical Bhala polearm shaft rigidly attached to his hand while legs stride!
+        upperKeepLeftXFraction = 0.22f,
+        strideDeg = 20f,
+        liftFraction = 0.085f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.11f
+    )
+
+    val KAIFU = SpriteLegRig(
+        hipYFraction = 0.73f,
+        legSplitXFraction = 0.54f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 19f,
+        liftFraction = 0.08f,
+        upperOverlapY = 0.05f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.14f
+    )
+
     val DEFAULT = SpriteLegRig(
         hipYFraction = 0.58f,
         legSplitXFraction = 0.50f,
@@ -253,6 +342,9 @@ object SpriteRigCatalog {
         R.drawable.sprite_dholu_bholu_stance -> DHOLU_BHOLU
         R.drawable.sprite_raju_stance -> RAJU
         R.drawable.sprite_jaggu_stance -> JAGGU
+        R.drawable.sprite_ming_stance -> MING
+        R.drawable.sprite_keechak_stance -> KEECHAK
+        R.drawable.sprite_mannu_stance -> MANNU
         R.drawable.sprite_daanav_stance -> DAANAV
         R.drawable.sprite_zombie_stance -> ZOMBIE
         R.drawable.sprite_kirmada_soul_stance -> KIRMADA_SOUL
@@ -262,6 +354,11 @@ object SpriteRigCatalog {
         R.drawable.sprite_petra_soldier_stance -> PETRA_SOLDIER
         R.drawable.sprite_bazir_stance -> BAZIR
         R.drawable.sprite_kala_hath_stance -> KALA_HATH
+        R.drawable.sprite_mayandri_stance -> MAYANDRI
+        R.drawable.sprite_black_panther -> BLACK_PANTHER
+        R.drawable.sprite_kaifu_soldier_stance -> KAIFU_SOLDIER
+        R.drawable.sprite_masked_soldier_stance -> MASKED_SOLDIER
+        R.drawable.sprite_kaifu_stance -> KAIFU
         R.drawable.sprite_kirmada_stance -> KIRMADA
         R.drawable.sprite_rival_stance -> RIVAL
         else -> DEFAULT

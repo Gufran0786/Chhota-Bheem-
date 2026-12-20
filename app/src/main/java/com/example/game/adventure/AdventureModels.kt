@@ -11,6 +11,10 @@ const val STAGE_ID_ALIENS = "aliens"
 const val STAGE_NAME_ALIENS = "Chhota Bheem Vs Aliens"
 const val STAGE_ID_PETRA = "petra"
 const val STAGE_NAME_PETRA = "Chhota Bheem Journey to Petra"
+const val STAGE_ID_MAYANAGARI = "mayanagari"
+const val STAGE_NAME_MAYANAGARI = "Chhota Bheem aur Krishna in Mayanagari"
+const val STAGE_ID_SHAOLIN = "shaolin"
+const val STAGE_NAME_SHAOLIN = "Chhota Bheem Master Of Shaolin"
 const val LADDOO_HEAL_HP = 10f
 const val BHEEM_HEIGHT_FEET = 4.0f
 const val BHEEM_BODY_SCALE = 0.74f
@@ -65,6 +69,30 @@ const val KIRMADA_BODY_SCALE = 1.665f
 const val KIRMADA_STANCE_BODY_FRACTION = 0.834f
 const val KIRMADA_MAX_HP = 150f
 const val KIRMADA_WEAPON_DMG = 15f
+const val MAYANDRI_HEIGHT_FEET = 5.0f
+const val MAYANDRI_BODY_SCALE = 0.925f
+const val MAYANDRI_STANCE_BODY_FRACTION = 1.0f
+const val MAYANDRI_MAX_HP = 200f
+const val MAYANDRI_HIT_DMG = 20f
+const val BLACK_PANTHER_HEIGHT_FEET = 4.0f
+const val BLACK_PANTHER_BODY_SCALE = 0.85f
+const val BLACK_PANTHER_MAX_HP = 120f
+const val BLACK_PANTHER_HIT_DMG = 20f
+const val KAIFU_SOLDIER_HEIGHT_FEET = 5.0f
+const val KAIFU_SOLDIER_BODY_SCALE = 0.925f
+const val KAIFU_SOLDIER_STANCE_BODY_FRACTION = 1.0f
+const val KAIFU_SOLDIER_MAX_HP = 30f
+const val KAIFU_SOLDIER_HIT_DMG = 17f
+const val MASKED_SOLDIER_HEIGHT_FEET = 5.0f
+const val MASKED_SOLDIER_BODY_SCALE = 0.925f
+const val MASKED_SOLDIER_STANCE_BODY_FRACTION = 0.94f
+const val MASKED_SOLDIER_MAX_HP = 30f
+const val MASKED_SOLDIER_HIT_DMG = 17f
+const val KAIFU_HEIGHT_FEET = 6.0f
+const val KAIFU_BODY_SCALE = 1.11f
+const val KAIFU_STANCE_BODY_FRACTION = 1.0f
+const val KAIFU_MAX_HP = 500f
+const val KAIFU_HIT_DMG = 25f
 
 enum class EnemyKind {
     DAANAV,
@@ -76,6 +104,11 @@ enum class EnemyKind {
     PETRA_SOLDIER,
     BAZIR,
     KALA_HATH,
+    MAYANDRI,
+    BLACK_PANTHER,
+    KAIFU_SOLDIER,
+    MASKED_SOLDIER,
+    KAIFU,
     KIRMADA_SOUL,
     KIRMADA
 }
@@ -240,7 +273,8 @@ data class AdventureHudSnapshot(
     val selectedHeroId: String = "bheem",
     val heroName: String = "BHEEM",
     val heroPortraitRes: Int = com.example.R.drawable.sprite_bheem_stance,
-    val unlockedHeroIds: Set<String> = setOf("bheem", "ryu"),
+    val unlockedHeroIds: Set<String> = setOf("bheem", "ryu", "chutki", "raju", "ming", "keechak", "mannu"),
+    val activeTeammateIds: Set<String> = setOf("chutki", "raju", "ming", "keechak", "mannu"),
     val levelNumber: Int = 1,
     val levelTitle: String = "SUNLIT TRAIL",
     val levelSubtitle: String = "Beat the Daanavs & reach the Gate",
@@ -268,6 +302,11 @@ data class AdventureHudSnapshot(
     val bossHpCurrent: Int = 0,
     val bossHpMax: Int = KIRMADA_MAX_HP.toInt(),
     val bossHpRatio: Float = 1f,
+    val secondBossActive: Boolean = false,
+    val secondBossName: String = "",
+    val secondBossHpCurrent: Int = 0,
+    val secondBossHpMax: Int = KIRMADA_MAX_HP.toInt(),
+    val secondBossHpRatio: Float = 0f,
     val bossDefeated: Boolean = false,
     val soundEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true
@@ -1032,6 +1071,377 @@ object PetraStageCatalog {
     val levels: List<AdventureLevelDef> = (1..20).map { buildProgressiveLevel(it) }
 }
 
+/**
+ * Stage 5: "Chhota Bheem aur Krishna in Mayanagari" (20 Progressive Levels)
+ * Features haunted Mayanagari ruins, Zombies & Daanavs, and Level 20 Dual Bosses:
+ * MAYANDRI (200 HP, purple magic orbs & Black Panther transformation) AND KIRMADA (150 HP)!
+ */
+object MayanagariStageCatalog {
+
+    private fun coinArc(startX: Float, baseY: Float, peakExtraY: Float, count: Int, spacing: Float): List<CollectibleSpawn> {
+        if (count <= 1) return listOf(CollectibleSpawn(startX, baseY, CollectibleKind.COIN))
+        return List(count) { i ->
+            val t = i.toFloat() / (count - 1).toFloat()
+            val arc = 4f * t * (1f - t)
+            CollectibleSpawn(
+                x = startX + i * spacing,
+                y = baseY + peakExtraY * arc,
+                kind = CollectibleKind.COIN
+            )
+        }
+    }
+
+    private fun coinLine(startX: Float, y: Float, count: Int, spacing: Float = 1.05f): List<CollectibleSpawn> =
+        List(count) { i -> CollectibleSpawn(startX + i * spacing, y, CollectibleKind.COIN) }
+
+    private val levelTitles = listOf(
+        "MAYANAGARI GATES", "JUNGLE TEMPLE", "RUINED COURTYARD", "STONE ALTAR", "MYSTIC PALACE",
+        "SERPENT RAVINE", "OBSIDIAN STAIRS", "SHADOW THRONE", "GOLDEN PYRAMID", "WHISPERING WOODS",
+        "DARK CORRIDOR", "ANCIENT VAULT", "CURSED CHAMBER", "BLOODSTONE RIDGE", "PHANTOM HALL",
+        "ECLIPSE TERRACE", "ROYAL SANCTUM", "DEMON FORTRESS", "SORCERESS LAIR", "MAYANAGARI FINALE"
+    )
+
+    private fun spawnMayanagariEnemy(x: Float, patrolRange: Float, slotIndex: Int): EnemySpawn {
+        val isZombie = (slotIndex % 2 == 0)
+        return EnemySpawn(
+            x = x,
+            patrolRange = patrolRange,
+            name = if (isZombie) "ZOMBIE" else "DAANAV",
+            hp = if (isZombie) ZOMBIE_MAX_HP else DAANAV_MAX_HP,
+            enemyKind = if (isZombie) EnemyKind.ZOMBIE else EnemyKind.DAANAV
+        )
+    }
+
+    private fun buildProgressiveLevel(lvl: Int): AdventureLevelDef {
+        val isBoss = (lvl == 20)
+        val lengthX = 60f + (lvl - 1) * 7.2f
+        val arena = when {
+            isBoss -> ArenaId.CRIMSON
+            lvl <= 6 -> if (lvl % 2 == 1) ArenaId.STORM else ArenaId.BAMBOO
+            lvl <= 13 -> if (lvl % 2 == 1) ArenaId.BAMBOO else ArenaId.CRIMSON
+            else -> if (lvl % 2 == 1) ArenaId.CRIMSON else ArenaId.STORM
+        }
+
+        val platforms = ArrayList<PlatformDef>()
+        val pits = ArrayList<PitGap>()
+        val spikes = ArrayList<SpikeTrap>()
+        val enemies = ArrayList<EnemySpawn>()
+        val collectibles = ArrayList<CollectibleSpawn>()
+
+        val routeEnd = if (isBoss) lengthX - 22f else lengthX - 6.0f
+        val chunkCount = ((routeEnd - 6.0f) / 7.2f).toInt().coerceAtLeast(4)
+        val chunkSpan = (routeEnd - 6.0f) / chunkCount
+
+        val maxPits = (2 + (lvl - 1) / 3).coerceAtMost(10)
+        val maxSpikes = (2 + (lvl - 1) / 2).coerceAtMost(12)
+        val targetEnemies = if (isBoss) 12 else (3 + ((lvl - 1) * 14) / 18).coerceIn(3, 16)
+        val pitWidth = (2.35f + (lvl - 1) * 0.05f).coerceAtMost(3.3f)
+        val spikeWidth = (0.95f + (lvl - 1) * 0.012f).coerceAtMost(1.22f)
+
+        var pitsPlaced = 0
+        var spikesPlaced = 0
+        var enemiesPlaced = 0
+
+        for (i in 0 until chunkCount) {
+            val baseX = 6.0f + i * chunkSpan
+            val midX = baseX + chunkSpan * 0.5f
+
+            val mod = (i + lvl + 4) % 4
+            when {
+                mod == 1 && pitsPlaced < maxPits && i > 0 && i < chunkCount - 1 -> {
+                    val pStart = midX - pitWidth * 0.5f
+                    val pEnd = pStart + pitWidth
+                    pits.add(PitGap(pStart, pEnd))
+                    pitsPlaced++
+                    collectibles.addAll(coinArc(pStart - 0.5f, 1.38f, 1.9f, 5, (pitWidth + 1.0f) / 4f))
+                    if (lvl >= 5 && pitsPlaced % 2 == 0) {
+                        platforms.add(PlatformDef(x = pStart - 0.2f, y = 2.08f, width = 2.5f))
+                    }
+                }
+                mod == 2 && spikesPlaced < maxSpikes && i > 0 -> {
+                    spikes.add(SpikeTrap(x = midX - spikeWidth * 0.5f, width = spikeWidth))
+                    spikesPlaced++
+                    if (i % 2 == 0) {
+                        platforms.add(PlatformDef(x = baseX + 0.8f, y = 1.92f, width = 3.1f))
+                        collectibles.add(CollectibleSpawn(baseX + 2.35f, 2.62f, CollectibleKind.LADDOO))
+                    }
+                    if (enemiesPlaced < targetEnemies) {
+                        enemies.add(spawnMayanagariEnemy((midX + 2.3f).coerceAtMost(routeEnd - 1.5f), 2.3f, enemiesPlaced + lvl))
+                        enemiesPlaced++
+                    }
+                }
+                else -> {
+                    val platY = 1.74f + ((i + lvl) % 3) * 0.26f
+                    val platW = (3.25f - (lvl / 12f) * 0.5f).coerceAtLeast(2.55f)
+                    platforms.add(PlatformDef(x = baseX + 0.9f, y = platY, width = platW))
+                    if (i % 2 == 0) {
+                        collectibles.addAll(coinLine(baseX + 1.15f, platY + 0.72f, 4, 0.82f))
+                    } else {
+                        collectibles.add(CollectibleSpawn(baseX + 0.9f + platW * 0.5f, platY + 0.78f, CollectibleKind.LADDOO))
+                    }
+                    if (enemiesPlaced < targetEnemies) {
+                        val patrol = (2.1f + (lvl * 0.06f)).coerceAtMost(3.2f)
+                        enemies.add(spawnMayanagariEnemy(midX + 0.8f, patrol, enemiesPlaced + lvl))
+                        enemiesPlaced++
+                    }
+                }
+            }
+        }
+
+        var fillIdx = 0
+        while (enemiesPlaced < targetEnemies && fillIdx < chunkCount) {
+            val candX = 9.0f + fillIdx * (chunkSpan * 0.90f)
+            val safeFromPit = pits.none { candX in (it.startX - 1.2f)..(it.endX + 1.2f) }
+            val safeFromOther = enemies.none { kotlin.math.abs(candX - it.x) < 2.5f }
+            if (candX < routeEnd - 1.5f && safeFromPit && safeFromOther) {
+                enemies.add(spawnMayanagariEnemy(candX, 2.4f, enemiesPlaced + lvl))
+                enemiesPlaced++
+            }
+            fillIdx++
+        }
+
+        if (collectibles.count { it.kind == CollectibleKind.LADDOO } < 2) {
+            collectibles.add(CollectibleSpawn(lengthX * 0.35f, 0.82f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(lengthX * 0.72f, 0.82f, CollectibleKind.LADDOO))
+        }
+
+        if (isBoss) {
+            val arenaStart = lengthX - 19.5f
+            platforms.add(PlatformDef(x = arenaStart + 1.5f, y = 2.25f, width = 3.0f))
+            platforms.add(PlatformDef(x = lengthX - 6.8f, y = 2.25f, width = 3.0f))
+            collectibles.add(CollectibleSpawn(arenaStart + 3.0f, 3.05f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(lengthX - 5.3f, 3.05f, CollectibleKind.LADDOO))
+            collectibles.addAll(coinArc(arenaStart + 5.6f, 2.85f, 1.25f, 5, 1.15f))
+            // Dual Bosses: Mayandri (200 HP) AND Kirmada (150 HP)!
+            enemies.add(
+                EnemySpawn(
+                    x = lengthX - 8.5f,
+                    patrolRange = 3.8f,
+                    isBoss = true,
+                    name = "MAYANDRI",
+                    hp = MAYANDRI_MAX_HP,
+                    enemyKind = EnemyKind.MAYANDRI
+                )
+            )
+            enemies.add(
+                EnemySpawn(
+                    x = lengthX - 5.2f,
+                    patrolRange = 3.8f,
+                    isBoss = true,
+                    name = "KIRMADA",
+                    hp = KIRMADA_MAX_HP,
+                    enemyKind = EnemyKind.KIRMADA
+                )
+            )
+        }
+
+        val enemyCount = enemies.count { !it.isBoss }
+        val subtitle = if (isBoss) {
+            "DUAL BOSSES • Mayandri (200 HP) & Kirmada (150 HP)!"
+        } else {
+            "${lengthX.toInt()}m Run • Defeat $enemyCount Zombies & Daanavs"
+        }
+
+        return AdventureLevelDef(
+            levelNumber = lvl,
+            title = levelTitles.getOrElse(lvl - 1) { "STAGE $lvl" },
+            subtitle = subtitle,
+            arena = arena,
+            lengthX = lengthX,
+            isBossLevel = isBoss,
+            bossTitle = if (isBoss) "MAYANAGARI DUAL BOSS ARENA" else "",
+            platforms = platforms,
+            pits = pits,
+            spikes = spikes,
+            enemySpawns = enemies,
+            collectibles = collectibles
+        )
+    }
+
+    val levels: List<AdventureLevelDef> = (1..20).map { buildProgressiveLevel(it) }
+}
+
+/**
+ * Stage 6: "Chhota Bheem Master Of Shaolin" (20 Progressive Levels)
+ * Features Kaifu's Soldiers (5 ft, 30 HP, 17 dmg, unarmed fist & kick) and
+ * Masked Soldiers (5 ft, 30 HP, 17 dmg, Bhala spear polearm), plus a Level 20 Boss Arena placeholder.
+ */
+object ShaolinStageCatalog {
+
+    private fun coinArc(startX: Float, baseY: Float, peakExtraY: Float, count: Int, spacing: Float): List<CollectibleSpawn> {
+        if (count <= 1) return listOf(CollectibleSpawn(startX, baseY, CollectibleKind.COIN))
+        return List(count) { i ->
+            val t = i.toFloat() / (count - 1).toFloat()
+            val arc = 4f * t * (1f - t)
+            CollectibleSpawn(
+                x = startX + i * spacing,
+                y = baseY + peakExtraY * arc,
+                kind = CollectibleKind.COIN
+            )
+        }
+    }
+
+    private fun coinLine(startX: Float, y: Float, count: Int, spacing: Float = 1.05f): List<CollectibleSpawn> =
+        List(count) { i -> CollectibleSpawn(startX + i * spacing, y, CollectibleKind.COIN) }
+
+    private val levelTitles = listOf(
+        "SHAOLIN GATES", "BAMBOO COURTYARD", "DRAGON STAIRS", "LOTUS PAVILION", "MONASTERY WALL",
+        "MISTY PAGODA", "IRON BELL TOWER", "CRIMSON BRIDGE", "MASTER HALL", "TIGER TERRACE",
+        "LANTERN PATH", "RED ARCHWAY", "TRAINING YARD", "STONE LION GATE", "CLOUD TEMPLE",
+        "WARRIOR SANCTUM", "SCROLL VAULT", "EMPEROR STEPS", "FORBIDDEN KEEP", "SHAOLIN BOSS ARENA"
+    )
+
+    private fun spawnShaolinEnemy(x: Float, patrolRange: Float, slotIndex: Int): EnemySpawn {
+        val isMasked = (slotIndex % 2 == 1)
+        return EnemySpawn(
+            x = x,
+            patrolRange = patrolRange,
+            name = if (isMasked) "MASKED SOLDIER" else "KAIFU'S SOLDIER",
+            hp = if (isMasked) MASKED_SOLDIER_MAX_HP else KAIFU_SOLDIER_MAX_HP,
+            enemyKind = if (isMasked) EnemyKind.MASKED_SOLDIER else EnemyKind.KAIFU_SOLDIER
+        )
+    }
+
+    private fun buildProgressiveLevel(lvl: Int): AdventureLevelDef {
+        val isBoss = (lvl == 20)
+        val lengthX = 60f + (lvl - 1) * 7.2f
+        val arena = when {
+            isBoss -> ArenaId.CRIMSON
+            lvl <= 6 -> if (lvl % 2 == 1) ArenaId.BAMBOO else ArenaId.STORM
+            lvl <= 13 -> if (lvl % 2 == 1) ArenaId.STORM else ArenaId.CRIMSON
+            else -> if (lvl % 2 == 1) ArenaId.CRIMSON else ArenaId.BAMBOO
+        }
+
+        val platforms = ArrayList<PlatformDef>()
+        val pits = ArrayList<PitGap>()
+        val spikes = ArrayList<SpikeTrap>()
+        val enemies = ArrayList<EnemySpawn>()
+        val collectibles = ArrayList<CollectibleSpawn>()
+
+        val routeEnd = if (isBoss) lengthX - 22f else lengthX - 6.0f
+        val chunkCount = ((routeEnd - 6.0f) / 7.2f).toInt().coerceAtLeast(4)
+        val chunkSpan = (routeEnd - 6.0f) / chunkCount
+
+        val maxPits = (2 + (lvl - 1) / 3).coerceAtMost(10)
+        val maxSpikes = (2 + (lvl - 1) / 2).coerceAtMost(12)
+        val targetEnemies = if (isBoss) 12 else (3 + ((lvl - 1) * 14) / 18).coerceIn(3, 16)
+        val pitWidth = (2.35f + (lvl - 1) * 0.05f).coerceAtMost(3.3f)
+        val spikeWidth = (0.95f + (lvl - 1) * 0.012f).coerceAtMost(1.22f)
+
+        var pitsPlaced = 0
+        var spikesPlaced = 0
+        var enemiesPlaced = 0
+
+        for (i in 0 until chunkCount) {
+            val baseX = 6.0f + i * chunkSpan
+            val midX = baseX + chunkSpan * 0.5f
+
+            val mod = (i + lvl + 5) % 4
+            when {
+                mod == 1 && pitsPlaced < maxPits && i > 0 && i < chunkCount - 1 -> {
+                    val pStart = midX - pitWidth * 0.5f
+                    val pEnd = pStart + pitWidth
+                    pits.add(PitGap(pStart, pEnd))
+                    pitsPlaced++
+                    collectibles.addAll(coinArc(pStart - 0.5f, 1.38f, 1.9f, 5, (pitWidth + 1.0f) / 4f))
+                    if (lvl >= 5 && pitsPlaced % 2 == 0) {
+                        platforms.add(PlatformDef(x = pStart - 0.2f, y = 2.08f, width = 2.5f))
+                    }
+                }
+                mod == 2 && spikesPlaced < maxSpikes && i > 0 -> {
+                    spikes.add(SpikeTrap(x = midX - spikeWidth * 0.5f, width = spikeWidth))
+                    spikesPlaced++
+                    if (i % 2 == 0) {
+                        platforms.add(PlatformDef(x = baseX + 0.8f, y = 1.92f, width = 3.1f))
+                        collectibles.add(CollectibleSpawn(baseX + 2.35f, 2.62f, CollectibleKind.LADDOO))
+                    }
+                    if (enemiesPlaced < targetEnemies) {
+                        enemies.add(spawnShaolinEnemy((midX + 2.3f).coerceAtMost(routeEnd - 1.5f), 2.3f, enemiesPlaced + lvl))
+                        enemiesPlaced++
+                    }
+                }
+                else -> {
+                    val platY = 1.74f + ((i + lvl) % 3) * 0.26f
+                    val platW = (3.25f - (lvl / 12f) * 0.5f).coerceAtLeast(2.55f)
+                    platforms.add(PlatformDef(x = baseX + 0.9f, y = platY, width = platW))
+                    if (i % 2 == 0) {
+                        collectibles.addAll(coinLine(baseX + 1.15f, platY + 0.72f, 4, 0.82f))
+                    } else {
+                        collectibles.add(CollectibleSpawn(baseX + 0.9f + platW * 0.5f, platY + 0.78f, CollectibleKind.LADDOO))
+                    }
+                    if (enemiesPlaced < targetEnemies) {
+                        val patrol = (2.1f + (lvl * 0.06f)).coerceAtMost(3.2f)
+                        enemies.add(spawnShaolinEnemy(midX + 0.8f, patrol, enemiesPlaced + lvl))
+                        enemiesPlaced++
+                    }
+                }
+            }
+        }
+
+        var fillIdx = 0
+        while (enemiesPlaced < targetEnemies && fillIdx < chunkCount) {
+            val candX = 9.0f + fillIdx * (chunkSpan * 0.90f)
+            val safeFromPit = pits.none { candX in (it.startX - 1.2f)..(it.endX + 1.2f) }
+            val safeFromOther = enemies.none { kotlin.math.abs(candX - it.x) < 2.5f }
+            if (candX < routeEnd - 1.5f && safeFromPit && safeFromOther) {
+                enemies.add(spawnShaolinEnemy(candX, 2.4f, enemiesPlaced + lvl))
+                enemiesPlaced++
+            }
+            fillIdx++
+        }
+
+        if (collectibles.count { it.kind == CollectibleKind.LADDOO } < 2) {
+            collectibles.add(CollectibleSpawn(lengthX * 0.35f, 0.82f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(lengthX * 0.72f, 0.82f, CollectibleKind.LADDOO))
+        }
+
+        if (isBoss) {
+            val arenaStart = lengthX - 19.5f
+            platforms.add(PlatformDef(x = arenaStart + 1.5f, y = 2.25f, width = 3.0f))
+            platforms.add(PlatformDef(x = lengthX - 6.8f, y = 2.25f, width = 3.0f))
+            collectibles.add(CollectibleSpawn(arenaStart + 3.0f, 3.05f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(lengthX - 5.3f, 3.05f, CollectibleKind.LADDOO))
+            collectibles.addAll(coinArc(arenaStart + 5.6f, 2.85f, 1.25f, 5, 1.15f))
+            // Stage 6 Boss: KAIFU (6 ft, 500 HP, 25 HP dmg, Martial Arts Ninja Punch & Kick!)
+            enemies.add(
+                EnemySpawn(
+                    x = lengthX - 6.8f,
+                    patrolRange = 4.2f,
+                    isBoss = true,
+                    name = "KAIFU",
+                    hp = KAIFU_MAX_HP,
+                    enemyKind = EnemyKind.KAIFU
+                )
+            )
+        }
+
+        val commonCount = enemies.count { !it.isBoss && it.enemyKind == EnemyKind.KAIFU_SOLDIER }
+        val maskedCount = enemies.count { !it.isBoss && it.enemyKind == EnemyKind.MASKED_SOLDIER }
+        val subtitle = if (isBoss) {
+            "FINAL BOSS • Kaifu (500 HP • Martial Arts Ninja)"
+        } else {
+            "${lengthX.toInt()}m Run • $commonCount Kaifu's & $maskedCount Masked Soldiers"
+        }
+
+        return AdventureLevelDef(
+            levelNumber = lvl,
+            title = levelTitles.getOrElse(lvl - 1) { "STAGE $lvl" },
+            subtitle = subtitle,
+            arena = arena,
+            lengthX = lengthX,
+            isBossLevel = isBoss,
+            bossTitle = if (isBoss) "KAIFU'S SHAOLIN ARENA" else "",
+            platforms = platforms,
+            pits = pits,
+            spikes = spikes,
+            enemySpawns = enemies,
+            collectibles = collectibles
+        )
+    }
+
+    val levels: List<AdventureLevelDef> = (1..20).map { buildProgressiveLevel(it) }
+}
+
 data class StageDef(
     val id: String,
     val number: Int,
@@ -1046,7 +1456,7 @@ object AdventureStages {
             id = STAGE_ID_KRISHNA,
             number = 1,
             name = STAGE_NAME_KRISHNA,
-            posterRes = com.example.R.drawable.img_stages_exact,
+            posterRes = com.example.R.drawable.img_stage_krishna,
             levels = KrishnaStageCatalog.levels
         ),
         StageDef(
@@ -1069,6 +1479,20 @@ object AdventureStages {
             name = STAGE_NAME_PETRA,
             posterRes = com.example.R.drawable.img_stage_petra,
             levels = PetraStageCatalog.levels
+        ),
+        StageDef(
+            id = STAGE_ID_MAYANAGARI,
+            number = 5,
+            name = STAGE_NAME_MAYANAGARI,
+            posterRes = com.example.R.drawable.img_stage_mayanagari,
+            levels = MayanagariStageCatalog.levels
+        ),
+        StageDef(
+            id = STAGE_ID_SHAOLIN,
+            number = 6,
+            name = STAGE_NAME_SHAOLIN,
+            posterRes = com.example.R.drawable.img_stage_shaolin,
+            levels = ShaolinStageCatalog.levels
         )
     )
 

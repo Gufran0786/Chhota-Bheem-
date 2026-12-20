@@ -171,7 +171,9 @@ fun ShadowBladeApp(
                         onToggleHaptics = { advEngine.toggleHaptics() },
                         onBuyBurstStart = { advEngine.buyBurstStart() },
                         onBuyShieldStart = { advEngine.buyShieldStart() },
-                        onSelectOrUnlockHero = { id -> advEngine.unlockOrSelectHero(id) }
+                        onSelectOrUnlockHero = { id -> advEngine.unlockOrSelectHero(id) },
+                        onToggleTeammate = { id -> advEngine.toggleTeammate(id) },
+                        onSetAllTeammates = { en -> advEngine.setAllTeammatesEnabled(en) }
                     )
                 }
                 AdventureScreenState.STAGE_SELECT -> {

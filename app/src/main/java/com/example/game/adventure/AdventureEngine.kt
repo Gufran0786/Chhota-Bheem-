@@ -10,6 +10,7 @@ import com.example.game.model.Particle
 import com.example.game.model.ParticleKind
 import com.example.game.model.PlayableHeroes
 import com.example.game.model.ShockwaveRing
+import com.example.game.model.WeaponType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,6 +35,30 @@ import kotlin.random.Random
  *   blocking sparks, and dramatic K.O. launch -> bounce -> stay FLAT down on the ground!
  * - Level 5 Boss Arena Finale (placeholder Boss ready to swap when Boss image arrives).
  */
+data class CompanionEntity(
+    val heroId: String,
+    val name: String,
+    val portraitRes: Int,
+    val stanceSpriteRes: Int,
+    val bodyScale: Float,
+    val stanceBodyFraction: Float,
+    val fistDamage: Float,
+    val kickDamage: Float,
+    val usesSpear: Boolean,
+    val spriteFacesRight: Boolean,
+    var x: Float,
+    var y: Float,
+    var vx: Float,
+    var vy: Float,
+    var grounded: Boolean,
+    var facing: Float,
+    var move: MoveId,
+    var moveTime: Float,
+    var attackCooldown: Float,
+    var stridePhase: Float = 0f,
+    var useKickNext: Boolean = false
+)
+
 class AdventureEngine(
     private val prefs: GamePreferences,
     private val sound: SoundEngine,
@@ -104,8 +129,9 @@ class AdventureEngine(
     private var lastSafeY = 0f
     private var spikeCooldown = 0f
 
-    // Level entities
+    // Level entities & Companion Teammates
     val enemies = ArrayList<AdventureEnemy>(10)
+    val companions = ArrayList<CompanionEntity>(6)
     val collectibles = ArrayList<CollectibleEntity>(64)
     val particles = ArrayList<Particle>(140)
     val shockwaves = ArrayList<ShockwaveRing>(18)
@@ -300,6 +326,46 @@ class AdventureEngine(
         return true
     }
 
+    fun toggleTeammate(heroId: String): Boolean {
+        val hero = PlayableHeroes.firstOrNull { it.id == heroId } ?: return false
+        if (hero.id == "bheem" || hero.id == "ryu") return false
+        if (!prefs.isHeroUnlocked(hero.id)) {
+            if (prefs.totalCoins < hero.unlockCostCoins) return false
+            prefs.totalCoins -= hero.unlockCostCoins
+            prefs.unlockHero(hero.id)
+            sound.play(SoundEngine.Sfx.VICTORY_CHIME, 0.78f)
+            onHaptic(false)
+        } else {
+            prefs.toggleTeammate(hero.id)
+            sound.play(SoundEngine.Sfx.COIN_PICKUP, 0.48f)
+        }
+        // Keep Bheem as main controlled hero when assembling teammates!
+        prefs.selectedHeroId = "bheem"
+        val bheem = PlayableHeroes.first()
+        pMaxHp = bheem.maxHp
+        if (screen != AdventureScreenState.PLAYING) {
+            pHp = bheem.maxHp
+            pTrailHp = bheem.maxHp
+        }
+        publishHud()
+        return true
+    }
+
+    fun setAllTeammatesEnabled(enabled: Boolean) {
+        if (enabled) {
+            val allUnlocked = PlayableHeroes
+                .filter { it.id != "bheem" && it.id != "ryu" && prefs.isHeroUnlocked(it.id) }
+                .map { it.id }
+                .toSet()
+            prefs.activeTeammateIds = allUnlocked
+            sound.play(SoundEngine.Sfx.VICTORY_CHIME, 0.65f)
+        } else {
+            prefs.activeTeammateIds = emptySet()
+            sound.play(SoundEngine.Sfx.COIN_PICKUP, 0.45f)
+        }
+        publishHud()
+    }
+
     fun refreshFromPreferences() {
         val hero = selectedHero
         pMaxHp = hero.maxHp
@@ -375,6 +441,16 @@ class AdventureEngine(
                     Triple(BAZIR_BODY_SCALE, BAZIR_STANCE_BODY_FRACTION, BAZIR_HIT_DMG)
                 EnemyKind.KALA_HATH ->
                     Triple(KALA_HATH_BODY_SCALE, KALA_HATH_STANCE_BODY_FRACTION, KALA_HATH_HIT_DMG)
+                EnemyKind.MAYANDRI ->
+                    Triple(MAYANDRI_BODY_SCALE, MAYANDRI_STANCE_BODY_FRACTION, MAYANDRI_HIT_DMG)
+                EnemyKind.BLACK_PANTHER ->
+                    Triple(BLACK_PANTHER_BODY_SCALE, 1.0f, BLACK_PANTHER_HIT_DMG)
+                EnemyKind.KAIFU_SOLDIER ->
+                    Triple(KAIFU_SOLDIER_BODY_SCALE, KAIFU_SOLDIER_STANCE_BODY_FRACTION, KAIFU_SOLDIER_HIT_DMG)
+                EnemyKind.MASKED_SOLDIER ->
+                    Triple(sp.bodyScaleOverride ?: MASKED_SOLDIER_BODY_SCALE, MASKED_SOLDIER_STANCE_BODY_FRACTION, MASKED_SOLDIER_HIT_DMG)
+                EnemyKind.KAIFU ->
+                    Triple(KAIFU_BODY_SCALE, KAIFU_STANCE_BODY_FRACTION, KAIFU_HIT_DMG)
                 EnemyKind.DAANAV -> Triple(DAANAV_BODY_SCALE, DAANAV_STANCE_BODY_FRACTION, DAANAV_WEAPON_DMG)
             }
             enemies.add(
@@ -416,6 +492,39 @@ class AdventureEngine(
         laddoosEaten = 0
         daanavsDefeated = 0
         score = 0
+
+        companions.clear()
+        val activeIds = prefs.activeTeammateIds
+        val teamHeroes = PlayableHeroes.filter {
+            it.id != hero.id && it.id != "ryu" && it.id in activeIds && prefs.isHeroUnlocked(it.id)
+        }
+        teamHeroes.forEachIndexed { idx, th ->
+            companions.add(
+                CompanionEntity(
+                    heroId = th.id,
+                    name = th.name,
+                    portraitRes = th.portraitRes,
+                    stanceSpriteRes = th.stanceSpriteRes,
+                    bodyScale = th.bodyScale,
+                    stanceBodyFraction = th.stanceBodyFraction,
+                    fistDamage = th.fistDamage ?: 5f,
+                    kickDamage = th.kickDamage ?: 5f,
+                    usesSpear = th.defaultWeapon == WeaponType.BO_STAFF,
+                    spriteFacesRight = th.spriteFacesRight,
+                    x = (px - (idx + 1) * 1.15f).coerceAtLeast(0.4f),
+                    y = 0f,
+                    vx = 0f,
+                    vy = 0f,
+                    grounded = true,
+                    facing = 1f,
+                    move = MoveId.IDLE,
+                    moveTime = 0f,
+                    attackCooldown = 0f,
+                    stridePhase = idx * 0.9f,
+                    useKickNext = idx % 2 == 1
+                )
+            )
+        }
 
         particles.clear()
         shockwaves.clear()
@@ -561,6 +670,7 @@ class AdventureEngine(
 
         // Step Bheem
         stepPlayer(dt)
+        stepCompanions(dt)
 
         // Step Collectibles (Coins & Laddoos!)
         if (screen == AdventureScreenState.PLAYING) {
@@ -949,6 +1059,9 @@ class AdventureEngine(
                 if (e.enemyKind == EnemyKind.KIRMADA_SOUL && e.hp > 0f && e.hp < KIRMADA_SOUL_TRANSFORM_HP && !e.transformedToKirmada) {
                     transformKirmadaSoulToKirmada(e)
                 }
+                if (e.enemyKind == EnemyKind.MAYANDRI && e.hp > 0f && e.hp < 100f && !e.transformedToKirmada) {
+                    transformMayandriToBlackPanther(e)
+                }
 
                 if (e.hp <= 0f) {
                     // Dramatic K.O. launch -> ground bounce -> stay flat on the grass!
@@ -967,13 +1080,56 @@ class AdventureEngine(
                     sound.play(SoundEngine.Sfx.KO_BOOM, 0.92f)
                     onHaptic(true)
                     if (e.isBoss) {
-                        bossDefeated = true
+                        bossDefeated = enemies.none { it.isBoss && !it.isKoDown }
                         screenFlashAlpha = 0.42f
                     }
                 }
                 publishHud()
             }
         }
+    }
+
+    private fun applyDamageToEnemyFromCompanion(e: AdventureEnemy, dmg: Float, attackerFacing: Float) {
+        if (e.isKoDown) return
+        val impactY = e.y + 0.95f
+        e.hp = max(0f, e.hp - dmg)
+        e.flashTimer = 0.12f
+        e.stunTimer = if (e.isBoss) 0.08f else 0.18f
+        e.vx = attackerFacing * 2.2f
+        score += dmg.toInt() * 10
+        spawnSparks(e.x, impactY, 9, 0xFFFFE57F, heavy = false)
+        shockwaves.add(ShockwaveRing(e.x, impactY, 0f, 0.20f, 0.6f, 0xFFFFE57F))
+        spawnCallout(e.x, e.y + 1.65f * e.bodyScale, "-${dmg.toInt()}", 0xFFFFE57F, 0.92f)
+        sound.play(SoundEngine.Sfx.HIT_LIGHT, 0.52f)
+
+        if (e.enemyKind == EnemyKind.KIRMADA_SOUL && e.hp > 0f && e.hp < KIRMADA_SOUL_TRANSFORM_HP && !e.transformedToKirmada) {
+            transformKirmadaSoulToKirmada(e)
+        }
+        if (e.enemyKind == EnemyKind.MAYANDRI && e.hp > 0f && e.hp < 100f && !e.transformedToKirmada) {
+            transformMayandriToBlackPanther(e)
+        }
+
+        if (e.hp <= 0f) {
+            e.isKoDown = true
+            e.koFallProgress = 0f
+            e.koHasBounced = false
+            e.move = MoveId.KNOCKDOWN
+            e.moveTime = 0f
+            e.vx = attackerFacing * 6.0f
+            e.vy = 5.2f
+            e.grounded = false
+            daanavsDefeated++
+            score += if (e.isBoss) 2500 else 300
+            spawnSparks(e.x, impactY, 24, 0xFFFF5E42, heavy = true)
+            spawnCallout(e.x, e.y + 2.2f * e.bodyScale, if (e.isBoss) "BOSS K.O.!" else "K.O.!", 0xFFFFE042, 1.24f)
+            sound.play(SoundEngine.Sfx.KO_BOOM, 0.85f)
+            onHaptic(true)
+            if (e.isBoss) {
+                bossDefeated = enemies.none { it.isBoss && !it.isKoDown }
+                screenFlashAlpha = 0.42f
+            }
+        }
+        publishHud()
     }
 
     private fun stepEnemy(e: AdventureEnemy, dt: Float) {
@@ -1047,9 +1203,15 @@ class AdventureEngine(
             e.enemyKind.isAlien() -> 11.2f
             else -> 7.8f
         }
+        val isMeleeBoss = e.enemyKind == EnemyKind.KALA_HATH ||
+            e.enemyKind == EnemyKind.BLACK_PANTHER ||
+            e.enemyKind == EnemyKind.KAIFU ||
+            (e.isBoss && e.enemyKind == EnemyKind.MASKED_SOLDIER)
         val attackRange = when {
+            isMeleeBoss -> 2.85f
             e.isBoss -> 8.4f
             e.enemyKind.isAlien() -> 6.6f
+            e.enemyKind == EnemyKind.MASKED_SOLDIER -> 2.85f
             else -> 2.45f
         }
 
@@ -1074,7 +1236,8 @@ class AdventureEngine(
             e.move.isAttack -> {
                 e.isRunning = false
                 // Track target direction through early wind-up so villain never swings away from its target
-                if (e.moveTime < 0.20f && abs(dx) > 0.08f) {
+                val bossWindup = 0.09f
+                if (e.moveTime < (if (e.isBoss) bossWindup else 0.20f) && abs(dx) > 0.08f) {
                     e.facing = if (dx >= 0f) 1f else -1f
                 }
                 e.x += e.vx * dt
@@ -1082,7 +1245,7 @@ class AdventureEngine(
                 if (e.isBoss) {
                     if (e.enemyKind == EnemyKind.KYTO) {
                         // Kyto Boss (5 ft, 200 HP) fires 3 plasma shots AT ONCE (triple shoot, 15 HP dmg each)!
-                        if (!e.attackHitDone && e.moveTime >= 0.20f) {
+                        if (!e.attackHitDone && e.moveTime >= bossWindup) {
                             e.attackHitDone = true
                             val bossBaseH = 2.15f * e.bodyScale
                             val originX = e.x + e.facing * (bossBaseH * 0.38f)
@@ -1096,7 +1259,7 @@ class AdventureEngine(
                             val distLen = kotlin.math.sqrt(aimDx * aimDx + aimDy * aimDy).coerceAtLeast(0.01f)
                             val dirX = aimDx / distLen
                             val dirY = aimDy / distLen
-                            val shotSpeed = 11.6f
+                            val shotSpeed = 12.2f
                             val angleOffsets = floatArrayOf(-0.20f, 0f, 0.20f)
                             val boltColors = longArrayOf(0xFF76FF03, 0xFFFF6D00, 0xFF76FF03)
 
@@ -1127,9 +1290,9 @@ class AdventureEngine(
                             shakeMag = max(shakeMag, 8.0f)
                             sound.play(SoundEngine.Sfx.SHADOW_DASH, 0.72f)
                         }
-                    } else if (e.enemyKind == EnemyKind.KIRMADA_SOUL) {
-                        // Kirmada (Soul) (6.5 ft, 200 HP) creates and hurls a glowing purple energy orb (20 HP dmg)!
-                        if (!e.attackHitDone && e.moveTime >= 0.24f) {
+                    } else if (e.enemyKind == EnemyKind.KIRMADA_SOUL || e.enemyKind == EnemyKind.MAYANDRI) {
+                        // Kirmada (Soul) & Mayandri throw glowing purple energy orbs ("gola") at 20 HP dmg!
+                        if (!e.attackHitDone && e.moveTime >= bossWindup) {
                             e.attackHitDone = true
                             val bossBaseH = 2.15f * e.bodyScale
                             val originX = e.x + e.facing * (bossBaseH * 0.56f)
@@ -1141,7 +1304,7 @@ class AdventureEngine(
                             }
                             val aimDy = (playerMidY - originY)
                             val distLen = kotlin.math.sqrt(aimDx * aimDx + aimDy * aimDy).coerceAtLeast(0.01f)
-                            val orbSpeed = 8.8f
+                            val orbSpeed = 9.8f
                             purpleOrbs.add(
                                 PurpleOrbProjectile(
                                     x = originX,
@@ -1160,16 +1323,24 @@ class AdventureEngine(
                             shakeMag = max(shakeMag, 7.5f)
                             sound.play(SoundEngine.Sfx.SHADOW_DASH, 0.80f)
                         }
+                    } else if (e.enemyKind == EnemyKind.BLACK_PANTHER || e.enemyKind == EnemyKind.KALA_HATH || e.enemyKind == EnemyKind.KAIFU || e.enemyKind == EnemyKind.MASKED_SOLDIER) {
+                        // Black Panther claw leap, Kala Hath sword/fist, & Kaifu Ninja Boss punch/kick melee strike!
+                        if (!e.attackHitDone && e.moveTime >= bossWindup && e.moveTime <= 0.30f) {
+                            val inFrontOrClose = dx * e.facing >= -0.55f
+                            if (inFrontOrClose && dist <= 3.15f && abs(py - e.y) <= 1.95f) {
+                                e.attackHitDone = true
+                                applyDamageToPlayer(e.weaponDamage, knockDir = e.facing, fromSpike = false)
+                            }
+                        }
                     } else {
                         // Kirmada unleashes a target-locked blazing yellow LASER BEAM from his skull axe!
-                        if (!e.attackHitDone && e.moveTime >= 0.22f) {
+                        if (!e.attackHitDone && e.moveTime >= bossWindup) {
                             e.attackHitDone = true
                             val bossBaseH = 2.15f * e.bodyScale
                             val originX = e.x + e.facing * (bossBaseH * 0.85f)
                             val originY = e.y + (bossBaseH * 0.777f) / 0.85f
                             val playerMidY = if (pMove == MoveId.CROUCH) py + 0.48f else py + 0.88f
 
-                            // Lock beam aim straight from skull-axe tip directly onto Bheem's position!
                             val closeRange = abs(px - e.x) <= bossBaseH * 0.95f && abs(py - e.y) <= 2.6f
                             val aimDx = (px - originX).let { raw ->
                                 if (e.facing > 0f) raw.coerceAtLeast(0.8f) else raw.coerceAtMost(-0.8f)
@@ -1182,14 +1353,13 @@ class AdventureEngine(
                             val endX = originX + dirX * beamReach
                             val endY = (originY + dirY * beamReach).coerceAtLeast(0.18f)
 
-                            laserBeams.add(LaserBeamEffect(originX, originY, endX, endY, 0.42f, 0.42f, e.facing))
+                            laserBeams.add(LaserBeamEffect(originX, originY, endX, endY, 0.36f, 0.36f, e.facing))
                             spawnSparks(originX, originY, 16, 0xFFFFEA00, heavy = true)
                             shockwaves.add(ShockwaveRing(originX, originY, 0f, 0.26f, 1.15f, 0xFFFFEA00))
                             spawnCallout(originX, originY + 0.5f, "LASER!", 0xFFFFEA00, 1.02f)
                             shakeMag = max(shakeMag, 9.5f)
                             sound.play(SoundEngine.Sfx.SHADOW_DASH, 0.85f)
 
-                            // Exact point-to-segment laser hit check (+ close-range skull-axe cleave if Bheem is inside!)
                             val segX = endX - originX
                             val segY = endY - originY
                             val segLenSq = (segX * segX + segY * segY).coerceAtLeast(0.0001f)
@@ -1240,24 +1410,25 @@ class AdventureEngine(
                         sound.play(SoundEngine.Sfx.WHOOSH_LIGHT, 0.72f)
                     }
                 } else {
-                    // Daanav / Zombie melee strike — hits cleanly across its full drawn arc!
+                    // Daanav / Zombie / Petra Soldier / Bazir / Kaifu's Soldier (fist & kick) / Masked Soldier (Bhala spear) melee strike!
                     if (!e.attackHitDone && e.moveTime >= 0.22f && e.moveTime <= 0.50f) {
                         val inFrontOrClose = dx * e.facing >= -0.45f
-                        if (inFrontOrClose && dist <= 2.75f && abs(py - e.y) <= 1.85f) {
+                        val meleeReach = if (e.enemyKind == EnemyKind.MASKED_SOLDIER) 2.90f else 2.75f
+                        if (inFrontOrClose && dist <= meleeReach && abs(py - e.y) <= 1.85f) {
                             e.attackHitDone = true
                             applyDamageToPlayer(e.weaponDamage, knockDir = e.facing, fromSpike = false)
                         }
                     }
                 }
                 val atkEnd = when {
-                    e.isBoss -> 0.72f
+                    e.isBoss -> 0.34f
                     e.enemyKind.isAlien() -> 0.58f
                     else -> 0.66f
                 }
                 if (e.moveTime >= atkEnd) {
                     e.move = if (e.grounded) MoveId.IDLE else MoveId.JUMP
                     e.moveTime = 0f
-                    e.attackCooldown = if (e.isBoss || e.enemyKind.isAlien()) 1.15f else 1.05f
+                    e.attackCooldown = if (e.isBoss) 0.25f else if (e.enemyKind.isAlien()) 1.15f else 1.05f
                 }
             }
             dist < chaseRange && (!e.isBoss || bossArenaLocked) -> {
@@ -1266,44 +1437,57 @@ class AdventureEngine(
 
                 // Jump/leap move when player jumps above or mid-range ambush!
                 val shouldLeapToPlayer = e.grounded && e.leapCooldown <= 0f &&
-                    ((py - e.y > 0.95f && dist < 4.5f) || (dist in 3.2f..5.0f && rng.nextFloat() < (if (e.isBoss) 0.015f else 0.008f)))
-                val shouldDash = e.grounded && e.leapCooldown <= 0f && e.isBoss && dist in 4.2f..7.2f && rng.nextFloat() < 0.012f
+                    ((py - e.y > 0.95f && dist < 4.5f) || (dist in 3.2f..5.0f && rng.nextFloat() < (if (e.isBoss) 0.018f else 0.008f)))
+                val shouldDash = e.grounded && e.leapCooldown <= 0f && e.isBoss && dist in 4.2f..7.2f && rng.nextFloat() < 0.016f
 
                 when {
                     shouldDash -> {
                         e.move = MoveId.ROLL_FWD
                         e.moveTime = 0f
-                        e.vx = e.facing * 8.6f
-                        e.leapCooldown = 2.6f
+                        e.vx = e.facing * (if (e.enemyKind == EnemyKind.BLACK_PANTHER) 10.4f else 8.6f)
+                        e.leapCooldown = 2.0f
                         spawnDustBurst(e.x, e.y + 0.05f, 8)
                         sound.play(SoundEngine.Sfx.ROLL, 0.70f)
                     }
                     shouldLeapToPlayer -> {
                         e.vy = if (e.isBoss) 9.8f else 8.6f
-                        e.vx = e.facing * (if (e.isBoss) 4.6f else 3.8f)
+                        e.vx = e.facing * (if (e.isBoss) 4.8f else 3.8f)
                         e.grounded = false
                         e.move = if (e.isBoss) MoveId.FLIP_FWD else MoveId.JUMP
                         e.moveTime = 0f
-                        e.leapCooldown = if (e.isBoss) 2.2f else 3.0f
+                        e.leapCooldown = if (e.isBoss) 1.8f else 3.0f
                         spawnDustBurst(e.x, e.y + 0.05f, 6)
                         sound.play(SoundEngine.Sfx.JUMP, 0.55f)
                     }
                     dist <= attackRange - 0.12f && e.attackCooldown <= 0f && e.grounded -> {
-                        e.move = if (!e.isBoss && e.enemyKind.isAlien()) {
-                            MoveId.PUNCH_1
-                        } else if (rng.nextFloat() < 0.35f) MoveId.KICK_1 else MoveId.PUNCH_1
+                        e.move = when {
+                            !e.isBoss && e.enemyKind.isAlien() -> MoveId.PUNCH_1
+                            e.enemyKind == EnemyKind.KAIFU ->
+                                if (rng.nextFloat() < 0.50f) MoveId.KICK_1 else MoveId.PUNCH_1
+                            e.enemyKind == EnemyKind.KAIFU_SOLDIER ->
+                                if (rng.nextFloat() < 0.50f) MoveId.KICK_1 else MoveId.PUNCH_1
+                            e.enemyKind == EnemyKind.MASKED_SOLDIER ->
+                                if (rng.nextFloat() < 0.45f) MoveId.HEAVY_SLASH else MoveId.PUNCH_1
+                            rng.nextFloat() < 0.35f -> MoveId.KICK_1
+                            else -> MoveId.PUNCH_1
+                        }
                         e.moveTime = 0f
                         e.attackHitDone = false
-                        e.vx = if (!e.isBoss && e.enemyKind.isAlien()) 0f else e.facing * 2.5f
+                        e.vx = if (!e.isBoss && e.enemyKind.isAlien()) 0f else e.facing * (if (isMeleeBoss) 3.8f else 2.5f)
                         e.isRunning = false
                         sound.play(SoundEngine.Sfx.WHOOSH_HEAVY, 0.55f)
                     }
                     dist > attackRange - 0.25f -> {
-                        val spd = if (e.isBoss) 3.55f else 2.75f
+                        val spd = when {
+                            e.enemyKind == EnemyKind.BLACK_PANTHER -> 5.4f
+                            e.enemyKind == EnemyKind.KAIFU -> 4.6f
+                            e.isBoss -> 3.9f
+                            else -> 2.75f
+                        }
                         e.vx = e.facing * spd
                         e.x += e.vx * dt
                         e.isRunning = true
-                        e.stridePhase += dt * (if (e.isBoss) 11.5f else 12.8f)
+                        e.stridePhase += dt * (if (e.isBoss) 13.5f else 12.8f)
                         if (e.grounded) e.move = MoveId.WALK_FWD
                     }
                     else -> {
@@ -1477,6 +1661,126 @@ class AdventureEngine(
         }
     }
 
+    private fun stepCompanions(dt: Float) {
+        if (screen != AdventureScreenState.PLAYING) {
+            for (c in companions) {
+                c.move = MoveId.IDLE
+            }
+            return
+        }
+        companions.forEachIndexed { idx, c ->
+            c.attackCooldown = max(0f, c.attackCooldown - dt)
+            c.moveTime += dt
+
+            val nearbyEnemy = enemies
+                .filter { !it.isKoDown && (!it.isBoss || bossArenaLocked) && abs(it.x - c.x) <= 3.6f && abs(it.y - c.y) <= 2.2f }
+                .minByOrNull { abs(it.x - c.x) }
+
+            val formationX = (px - pFacing * (1.15f + idx * 0.92f)).coerceIn(
+                if (bossArenaLocked) currentLevel.lengthX - 12.0f else 0.5f,
+                currentLevel.lengthX + 0.5f
+            )
+
+            if (nearbyEnemy != null && abs(nearbyEnemy.x - px) <= 6.2f) {
+                val distToEnemy = abs(nearbyEnemy.x - c.x)
+                val attackReach = if (c.usesSpear) 2.45f else 1.88f
+                val chaseStopDist = if (c.usesSpear) 1.95f else 1.45f
+                c.facing = if (nearbyEnemy.x >= c.x) 1f else -1f
+                if (distToEnemy <= attackReach && c.attackCooldown <= 0f) {
+                    if (c.usesSpear) {
+                        c.move = MoveId.HEAVY_SLASH
+                        c.moveTime = 0f
+                        c.attackCooldown = 0.78f
+                        c.vx = c.facing * 2.5f
+                        sound.play(SoundEngine.Sfx.WHOOSH_HEAVY, 0.56f)
+                        applyDamageToEnemyFromCompanion(nearbyEnemy, c.fistDamage, c.facing)
+                    } else {
+                        val isKick = c.useKickNext
+                        c.useKickNext = !isKick
+                        c.move = if (isKick) MoveId.KICK_1 else MoveId.PUNCH_1
+                        c.moveTime = 0f
+                        c.attackCooldown = 0.75f
+                        c.vx = c.facing * (if (isKick) 2.3f else 2.0f)
+                        sound.play(
+                            if (isKick) SoundEngine.Sfx.WHOOSH_HEAVY else SoundEngine.Sfx.WHOOSH_LIGHT,
+                            0.52f
+                        )
+                        applyDamageToEnemyFromCompanion(
+                            nearbyEnemy,
+                            if (isKick) c.kickDamage else c.fistDamage,
+                            c.facing
+                        )
+                    }
+                } else if (distToEnemy > chaseStopDist && (!c.move.isAttack || c.moveTime >= 0.28f)) {
+                    c.vx = c.facing * RUN_SPEED * 0.95f
+                    c.x += c.vx * dt
+                    c.stridePhase += dt * 13.5f
+                    if (c.grounded) c.move = MoveId.WALK_FWD
+                } else if (c.move.isAttack && c.moveTime >= 0.30f) {
+                    c.move = if (c.grounded) MoveId.IDLE else MoveId.JUMP
+                    c.moveTime = 0f
+                }
+            } else {
+                val dx = formationX - c.x
+                if (c.move.isAttack && c.moveTime >= 0.30f) {
+                    c.move = if (c.grounded) MoveId.IDLE else MoveId.JUMP
+                    c.moveTime = 0f
+                }
+                if (!c.move.isAttack) {
+                    if (abs(dx) > 0.22f) {
+                        c.facing = if (dx >= 0f) 1f else -1f
+                        val catchUpSpeed = if (abs(dx) > 4.0f) RUN_SPEED * 1.25f else RUN_SPEED * 0.96f
+                        c.vx = c.facing * catchUpSpeed
+                        c.x += c.vx * dt
+                        c.stridePhase += dt * 13.8f
+                        if (c.grounded) c.move = MoveId.WALK_FWD
+                    } else {
+                        c.vx *= 0.78f
+                        if (c.grounded) {
+                            c.move = MoveId.IDLE
+                            c.facing = pFacing
+                        }
+                    }
+                }
+            }
+
+            // Smart companion jumping: jump over pit traps ahead or leap up when Bheem jumps!
+            val pitAhead = currentLevel.pits.any { pit ->
+                val lookX = c.x + c.facing * 0.75f
+                lookX >= pit.startX - 0.15f && lookX <= pit.endX + 0.15f
+            }
+            val needHighJump = py - c.y > 0.75f && abs(px - c.x) < 3.6f && !pGrounded
+            if (c.grounded && (pitAhead || needHighJump)) {
+                c.vy = JUMP_VEL * 0.96f
+                c.grounded = false
+                c.move = MoveId.JUMP
+                c.moveTime = 0f
+            }
+
+            val prevY = c.y
+            c.vy += GRAVITY * dt
+            c.y += c.vy * dt
+            val landedY = findLandingSurface(c.x, prevY, c.y, c.vy)
+            if (landedY != null) {
+                c.y = landedY
+                c.vy = 0f
+                c.grounded = true
+                if (c.move == MoveId.JUMP) {
+                    c.move = MoveId.IDLE
+                    c.moveTime = 0f
+                }
+            } else if (c.y <= -3.2f) {
+                // Warp safely beside Bheem if caught in a chasm
+                c.x = (px - pFacing * 0.9f).coerceAtLeast(0.8f)
+                c.y = py + 0.35f
+                c.vy = 0f
+                c.grounded = false
+            } else {
+                c.grounded = false
+            }
+        }
+    }
+
     private fun updateAmbientLeaves(dt: Float) {
         for (p in ambientLeaves) {
             p.x += (p.vx + sin(worldTime * 1.8f + p.size * 70f) * 0.3f) * dt
@@ -1622,11 +1926,43 @@ class AdventureEngine(
         onHaptic(true)
     }
 
+    private fun transformMayandriToBlackPanther(e: AdventureEnemy) {
+        e.transformedToKirmada = true
+        e.enemyKind = EnemyKind.BLACK_PANTHER
+        e.name = "BLACK PANTHER"
+        e.bodyScale = BLACK_PANTHER_BODY_SCALE
+        e.stanceBodyFraction = 1.0f
+        e.weaponDamage = BLACK_PANTHER_HIT_DMG
+        e.transformAnimTimer = 0.70f
+        e.flashTimer = 0.32f
+        e.stunTimer = 0.35f
+        e.vx = 0f
+        e.move = MoveId.IDLE
+        e.moveTime = 0f
+        e.attackCooldown = 0.25f
+        e.blockTimer = 0f
+
+        val centerY = e.y + 1.35f * e.bodyScale
+        spawnSparks(e.x, centerY, 30, 0xFFD54FFF, heavy = true)
+        spawnSparks(e.x, centerY, 20, 0xFF333333, heavy = true)
+        shockwaves.add(ShockwaveRing(e.x, centerY, 0f, 0.44f, 2.2f, 0xFFD54FFF))
+        spawnCallout(e.x, e.y + 2.25f * e.bodyScale, "BLACK PANTHER!", 0xFFE040FB, 1.30f)
+        screenFlashAlpha = 0.45f
+        shakeMag = max(shakeMag, 13f)
+        sound.play(SoundEngine.Sfx.ROUND_GONG, 0.90f)
+        sound.play(SoundEngine.Sfx.SHADOW_DASH, 0.85f)
+        onHaptic(true)
+    }
+
     private fun buildSnapshot(): AdventureHudSnapshot {
         val hero = selectedHero
         val stage = AdventureStages.byId(currentStageId)
         val safeMaxHp = pMaxHp.coerceAtLeast(1f)
-        val boss = enemies.firstOrNull { it.isBoss }
+        val bosses = enemies.filter { it.isBoss }
+        val primaryBoss = bosses.firstOrNull { !it.isKoDown } ?: bosses.firstOrNull()
+        val secondaryBoss = if (bosses.size > 1) {
+            bosses.filter { it.id != primaryBoss?.id }.firstOrNull { !it.isKoDown }
+        } else null
         return AdventureHudSnapshot(
             screen = screen,
             stageId = stage.id,
@@ -1636,6 +1972,7 @@ class AdventureEngine(
             heroName = hero.name,
             heroPortraitRes = hero.portraitRes,
             unlockedHeroIds = prefs.unlockedHeroIds,
+            activeTeammateIds = prefs.activeTeammateIds,
             levelNumber = currentLevel.levelNumber,
             levelTitle = currentLevel.title,
             levelSubtitle = currentLevel.subtitle,
@@ -1658,11 +1995,16 @@ class AdventureEngine(
             comboCount = pCombo,
             score = score,
             isBossLevel = currentLevel.isBossLevel,
-            bossActive = bossArenaLocked && boss != null && !boss.isKoDown,
-            bossName = boss?.name ?: "KIRMADA",
-            bossHpCurrent = kotlin.math.ceil(boss?.hp ?: 0f).toInt().coerceAtLeast(0),
-            bossHpMax = (boss?.maxHp ?: KIRMADA_MAX_HP).toInt(),
-            bossHpRatio = if (boss != null && boss.maxHp > 0f) (boss.hp / boss.maxHp).coerceIn(0f, 1f) else 0f,
+            bossActive = bossArenaLocked && primaryBoss != null && !primaryBoss.isKoDown,
+            bossName = primaryBoss?.name ?: "KIRMADA",
+            bossHpCurrent = kotlin.math.ceil(primaryBoss?.hp ?: 0f).toInt().coerceAtLeast(0),
+            bossHpMax = (primaryBoss?.maxHp ?: KIRMADA_MAX_HP).toInt(),
+            bossHpRatio = if (primaryBoss != null && primaryBoss.maxHp > 0f) (primaryBoss.hp / primaryBoss.maxHp).coerceIn(0f, 1f) else 0f,
+            secondBossActive = bossArenaLocked && secondaryBoss != null && !secondaryBoss.isKoDown,
+            secondBossName = secondaryBoss?.name ?: "",
+            secondBossHpCurrent = kotlin.math.ceil(secondaryBoss?.hp ?: 0f).toInt().coerceAtLeast(0),
+            secondBossHpMax = (secondaryBoss?.maxHp ?: KIRMADA_MAX_HP).toInt(),
+            secondBossHpRatio = if (secondaryBoss != null && secondaryBoss.maxHp > 0f) (secondaryBoss.hp / secondaryBoss.maxHp).coerceIn(0f, 1f) else 0f,
             bossDefeated = bossDefeated,
             soundEnabled = prefs.soundEnabled,
             hapticsEnabled = prefs.hapticsEnabled
