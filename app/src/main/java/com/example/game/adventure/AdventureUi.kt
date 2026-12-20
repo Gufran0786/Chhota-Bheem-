@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -56,10 +57,13 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
@@ -68,6 +72,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.SportsKabaddi
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -87,6 +92,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
@@ -98,12 +104,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -123,6 +131,7 @@ import com.example.ui.theme.PaleGold
 import com.example.ui.theme.ShadowEnergyCyan
 import com.example.ui.theme.Vermilion
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 private enum class HomeModal {
@@ -146,6 +155,11 @@ fun AdventureStageMapOverlay(
     onSelectOrUnlockHero: (String) -> Boolean = { false },
     onToggleTeammate: (String) -> Boolean = { false },
     onSetAllTeammates: (Boolean) -> Unit = {},
+    onUpgradeHeroHp: (String) -> Boolean = { false },
+    customMusicName: String? = null,
+    onOpenCustomHud: () -> Unit = {},
+    onPickCustomSong: () -> Unit = {},
+    onClearCustomSong: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val stageLevels = AdventureStages.levelsFor(hud.stageId)
@@ -290,6 +304,7 @@ fun AdventureStageMapOverlay(
                             hud = hud,
                             onBuyBurst = onBuyBurstStart,
                             onBuyShield = onBuyShieldStart,
+                            onUpgradeHeroHp = onUpgradeHeroHp,
                             onClose = { activeModal = HomeModal.NONE }
                         )
                         HomeModal.CHARACTER -> CharacterModalContent(
@@ -315,8 +330,15 @@ fun AdventureStageMapOverlay(
                         )
                         HomeModal.SETTINGS -> SettingsModalContent(
                             hud = hud,
+                            customMusicName = customMusicName,
                             onToggleSound = onToggleSound,
                             onToggleHaptics = onToggleHaptics,
+                            onOpenCustomHud = {
+                                activeModal = HomeModal.NONE
+                                onOpenCustomHud()
+                            },
+                            onPickCustomSong = onPickCustomSong,
+                            onClearCustomSong = onClearCustomSong,
                             onOpenDuel = {
                                 activeModal = HomeModal.NONE
                                 onOpenDuelMode()
@@ -836,14 +858,14 @@ fun AdventureLevelSelectOverlay(
                     }
                     Text(
                         text = when {
-                            isDualMayanagariBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Mayandri (200 HP) & Kirmada (150 HP)"
+                            isDualMayanagariBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Mayandri (500 HP) & Kirmada (500 HP)"
                             isKaifuBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kaifu (500 HP • Punch & Kick)"
-                            isKalaHathBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kala Hath (200 HP • Sword & Fists)"
-                            isKytoBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kyto (200 HP • Triple Gun)"
-                            isPetraBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Petra Boss Arena"
-                            isShaolinBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Shaolin Boss Arena"
-                            isSoulBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kirmada (Soul) (200 HP)"
-                            chosenDef.isBossLevel -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kirmada (150 HP)"
+                            isKalaHathBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kala Hath (500 HP • Sword & Fists)"
+                            isKytoBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kyto (500 HP • Triple Gun)"
+                            isPetraBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Petra Boss Arena (500 HP)"
+                            isShaolinBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Shaolin Boss Arena (500 HP)"
+                            isSoulBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kirmada (Soul) (500 HP)"
+                            chosenDef.isBossLevel -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kirmada (500 HP)"
                             else -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural • ${chosenDef.pits.size} Pits • ${chosenDef.spikes.size} Spikes"
                         },
                         color = Color(0xFFD6E4FF),
@@ -1080,37 +1102,152 @@ private fun ShopModalContent(
     hud: AdventureHudSnapshot,
     onBuyBurst: () -> Boolean,
     onBuyShield: () -> Boolean,
+    onUpgradeHeroHp: (String) -> Boolean,
     onClose: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val upgradeableHeroes = remember {
+        com.example.game.model.PlayableHeroes.filter { it.id != "ryu" }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ModalHeader("SHOP", onClose)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StarDollarCoin(sizeDp = 24.dp)
             OutlinedArcadeText("${hud.totalSavedCoins} Coins", fontSize = 16.sp, fillColor = Color(0xFFFFF59D), strokeWidth = 4f)
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ShopItemCard(
-                title = "FULL BURST",
-                subtitle = "Start next level 100% charged",
-                price = 20,
-                owned = hud.burstStartOwned,
-                canAfford = hud.totalSavedCoins >= 20,
-                icon = Icons.Default.Bolt,
-                accent = Color(0xFFFFB300),
-                onBuy = { onBuyBurst() },
-                modifier = Modifier.weight(1f)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 240.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ShopItemCard(
+                    title = "FULL BURST",
+                    subtitle = "Start next level 100% charged",
+                    price = 20,
+                    owned = hud.burstStartOwned,
+                    canAfford = hud.totalSavedCoins >= 20,
+                    icon = Icons.Default.Bolt,
+                    accent = Color(0xFFFFB300),
+                    onBuy = { onBuyBurst() },
+                    modifier = Modifier.weight(1f)
+                )
+                ShopItemCard(
+                    title = "SHIELD AURA",
+                    subtitle = "4s golden guard at level start",
+                    price = 30,
+                    owned = hud.shieldStartOwned,
+                    canAfford = hud.totalSavedCoins >= 30,
+                    icon = Icons.Default.Shield,
+                    accent = Color(0xFF4EE3D4),
+                    onBuy = { onBuyShield() },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Text(
+                text = "HERO HP UPGRADES (1000 $ = +10 HP)",
+                color = Color(0xFFFFEA8A),
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 11.sp
             )
-            ShopItemCard(
-                title = "SHIELD AURA",
-                subtitle = "4s golden guard at level start",
-                price = 30,
-                owned = hud.shieldStartOwned,
-                canAfford = hud.totalSavedCoins >= 30,
-                icon = Icons.Default.Shield,
-                accent = Color(0xFF4EE3D4),
-                onBuy = { onBuyShield() },
-                modifier = Modifier.weight(1f)
-            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                upgradeableHeroes.forEach { hero ->
+                    val bonusHp = hud.heroBonusHpMap[hero.id] ?: 0
+                    val totalHp = hero.maxHp.toInt() + bonusHp
+                    val canAfford = hud.totalSavedCoins >= 1000
+                    val unlocked = hero.id in hud.unlockedHeroIds
+                    val accent = Color(hero.accentHex)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xCC11203B))
+                            .border(1.5.dp, accent.copy(alpha = 0.78f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xDD1A2D46))
+                                .border(1.5.dp, accent, CircleShape)
+                                .padding(2.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = hero.portraitRes),
+                                contentDescription = hero.name,
+                                contentScale = ContentScale.Crop,
+                                alignment = Alignment.TopCenter,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text(
+                                    text = hero.name,
+                                    color = accent,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 12.sp,
+                                    maxLines = 1
+                                )
+                                if (!unlocked) {
+                                    Text(
+                                        text = "LOCKED",
+                                        color = Color(0xFFB0BEC5),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 8.5.sp
+                                    )
+                                }
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Favorite,
+                                    contentDescription = "HP",
+                                    tint = Color(0xFFFF6E6E),
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = if (bonusHp > 0) "$totalHp HP (+$bonusHp)" else "$totalHp HP",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+                        GlossyPillButton(
+                            heightDp = 44.dp,
+                            topColor = if (canAfford) Color(0xFF7BE85A) else Color(0xFF78909C),
+                            bottomColor = if (canAfford) Color(0xFF289C2A) else Color(0xFF455A64),
+                            lipColor = if (canAfford) Color(0xFF155E17) else Color(0xFF263238),
+                            borderColor = Color(0xFF0E1A2B),
+                            cornerDp = 10.dp,
+                            horizontalPadding = 10.dp,
+                            testTag = "btn_shop_hp_${hero.id}",
+                            onClick = { if (canAfford) onUpgradeHeroHp(hero.id) }
+                        ) {
+                            Text(
+                                text = "+10 HP • 1000 $",
+                                color = if (canAfford) Color.White else Color(0xFFCFD8DC),
+                                fontWeight = FontWeight.Black,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -1243,6 +1380,7 @@ private fun CharacterModalContent(
                 val canAfford = hud.totalSavedCoins >= hero.unlockCostCoins
                 HeroRosterCard(
                     hero = hero,
+                    bonusHp = hud.heroBonusHpMap[hero.id] ?: 0,
                     isUnlocked = isUnlocked,
                     isSelected = isSelected,
                     isTeammateActive = isTeammateActive,
@@ -1270,52 +1408,52 @@ private fun CharacterModalContent(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 item {
-                    RosterChip("DAANAV", "6 ft • 20 HP • 10W", R.drawable.sprite_daanav_stance, Color(0xFFA2D729), Modifier.width(106.dp))
+                    RosterChip("DAANAV", "6 ft • 100HP • 20W", R.drawable.sprite_daanav_stance, Color(0xFFA2D729), Modifier.width(106.dp))
                 }
                 item {
-                    RosterChip("ZOMBIE", "5.5 ft • 20 HP • 10D", R.drawable.sprite_zombie_stance, Color(0xFF4DD0E1), Modifier.width(106.dp))
+                    RosterChip("ZOMBIE", "5.5 ft • 100HP • 20D", R.drawable.sprite_zombie_stance, Color(0xFF4DD0E1), Modifier.width(106.dp))
                 }
                 item {
-                    RosterChip("BLUE ALIEN", "3.5ft • 25HP • 12D", R.drawable.sprite_alien_blue, Color(0xFF40C4FF), Modifier.width(106.dp))
+                    RosterChip("BLUE ALIEN", "3.5ft • 100HP • 20D", R.drawable.sprite_alien_blue, Color(0xFF40C4FF), Modifier.width(106.dp))
                 }
                 item {
-                    RosterChip("RED ALIEN", "4 ft • 25 HP • 12D", R.drawable.sprite_alien_red, Color(0xFFFF5252), Modifier.width(106.dp))
+                    RosterChip("RED ALIEN", "4 ft • 100HP • 20D", R.drawable.sprite_alien_red, Color(0xFFFF5252), Modifier.width(106.dp))
                 }
                 item {
-                    RosterChip("GREEN ALIEN", "4 ft • 25 HP • 12D", R.drawable.sprite_alien_green, Color(0xFF69F0AE), Modifier.width(106.dp))
+                    RosterChip("GREEN ALIEN", "4 ft • 100HP • 20D", R.drawable.sprite_alien_green, Color(0xFF69F0AE), Modifier.width(106.dp))
                 }
                 item {
-                    RosterChip("KYTO", "5 ft • 200 HP • 15x3", R.drawable.sprite_kyto, Color(0xFFFF6D00), Modifier.width(108.dp))
+                    RosterChip("KYTO", "5 ft • 500HP • 50D", R.drawable.sprite_kyto, Color(0xFFFF6D00), Modifier.width(108.dp))
                 }
                 item {
-                    RosterChip("PETRA'S SOLDIER", "5 ft • 20 HP • 10W", R.drawable.sprite_petra_soldier_stance, Color(0xFFD4A359), Modifier.width(114.dp))
+                    RosterChip("PETRA'S SOLDIER", "5 ft • 100HP • 20W", R.drawable.sprite_petra_soldier_stance, Color(0xFFD4A359), Modifier.width(114.dp))
                 }
                 item {
-                    RosterChip("BAZIR (PETRA)", "6 ft • 30 HP • 12D", R.drawable.sprite_bazir_stance, Color(0xFFFF9800), Modifier.width(114.dp))
+                    RosterChip("BAZIR (PETRA)", "6 ft • 100HP • 20D", R.drawable.sprite_bazir_stance, Color(0xFFFF9800), Modifier.width(114.dp))
                 }
                 item {
-                    RosterChip("KALA HATH", "6 ft • 200HP • 16D", R.drawable.sprite_kala_hath_stance, Color(0xFFFF5E42), Modifier.width(114.dp))
+                    RosterChip("KALA HATH", "6 ft • 500HP • 50D", R.drawable.sprite_kala_hath_stance, Color(0xFFFF5E42), Modifier.width(114.dp))
                 }
                 item {
-                    RosterChip("MAYANDRI", "5 ft • 200HP • 20D", R.drawable.sprite_mayandri_stance, Color(0xFFE040FB), Modifier.width(110.dp))
+                    RosterChip("MAYANDRI", "5 ft • 500HP • 50D", R.drawable.sprite_mayandri_stance, Color(0xFFE040FB), Modifier.width(110.dp))
                 }
                 item {
-                    RosterChip("BLACK PANTHER", "4 ft • Beast • 20D", R.drawable.sprite_black_panther, Color(0xFFD500F9), Modifier.width(114.dp))
+                    RosterChip("BLACK PANTHER", "4 ft • Beast • 50D", R.drawable.sprite_black_panther, Color(0xFFD500F9), Modifier.width(114.dp))
                 }
                 item {
-                    RosterChip("KAIFU'S SOLDIER", "5 ft • 30 HP • 17D", R.drawable.sprite_kaifu_soldier_stance, Color(0xFFEF5350), Modifier.width(118.dp))
+                    RosterChip("KAIFU'S SOLDIER", "5 ft • 100HP • 20D", R.drawable.sprite_kaifu_soldier_stance, Color(0xFFEF5350), Modifier.width(118.dp))
                 }
                 item {
-                    RosterChip("MASKED SOLDIER", "5 ft • 30 HP • 17W", R.drawable.sprite_masked_soldier_stance, Color(0xFFFFB74D), Modifier.width(118.dp))
+                    RosterChip("MASKED SOLDIER", "5 ft • 100HP • 20W", R.drawable.sprite_masked_soldier_stance, Color(0xFFFFB74D), Modifier.width(118.dp))
                 }
                 item {
-                    RosterChip("KAIFU", "6 ft • 500 HP • 25D", R.drawable.sprite_kaifu_stance, Color(0xFFD32F2F), Modifier.width(114.dp))
+                    RosterChip("KAIFU", "6 ft • 500HP • 50D", R.drawable.sprite_kaifu_stance, Color(0xFFD32F2F), Modifier.width(114.dp))
                 }
                 item {
-                    RosterChip("KIRMADA SOUL", "6.5ft • 200HP • 20D", R.drawable.sprite_kirmada_soul_stance, Color(0xFFCE93D8), Modifier.width(114.dp))
+                    RosterChip("KIRMADA SOUL", "6.5ft • 500HP • 50D", R.drawable.sprite_kirmada_soul_stance, Color(0xFFCE93D8), Modifier.width(114.dp))
                 }
                 item {
-                    RosterChip("KIRMADA", "9 ft • 150 HP • 15W", R.drawable.sprite_kirmada_stance, Color(0xFFFF5E42), Modifier.width(106.dp))
+                    RosterChip("KIRMADA", "9 ft • 500HP • 50W", R.drawable.sprite_kirmada_stance, Color(0xFFFF5E42), Modifier.width(106.dp))
                 }
             }
             GlossyPillButton(
@@ -1340,6 +1478,7 @@ private fun CharacterModalContent(
 @Composable
 private fun HeroRosterCard(
     hero: com.example.game.model.HeroProfile,
+    bonusHp: Int,
     isUnlocked: Boolean,
     isSelected: Boolean,
     isTeammateActive: Boolean,
@@ -1349,9 +1488,10 @@ private fun HeroRosterCard(
 ) {
     val accent = Color(hero.accentHex)
     val hLabel = if (hero.heightFeet % 1f == 0f) "${hero.heightFeet.toInt()} ft" else "${hero.heightFeet} ft"
-    val fDmg = (hero.fistDamage ?: 5f).toInt()
-    val kDmg = (hero.kickDamage ?: 5f).toInt()
+    val fDmg = (hero.fistDamage ?: 15f).toInt()
+    val kDmg = (hero.kickDamage ?: 15f).toInt()
     val dmgLabel = if (fDmg == kDmg) "DMG $fDmg" else "F$fDmg/K$kDmg"
+    val totalHp = hero.maxHp.toInt() + bonusHp
 
     Column(
         modifier = Modifier
@@ -1398,7 +1538,7 @@ private fun HeroRosterCard(
             maxLines = 1
         )
         Text(
-            text = "$hLabel • ${hero.maxHp.toInt()}HP • $dmgLabel",
+            text = "$hLabel • ${totalHp}HP • $dmgLabel",
             color = Color.White,
             fontSize = 8.sp,
             textAlign = TextAlign.Center,
@@ -1536,7 +1676,7 @@ private fun AbilityLevelsModalContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Moves: Punch (10) • Kick (15) • Jump • Dash • Shield • Burst",
+                text = "Moves: Punch (25) • Kick (35) • Jump • Dash • Shield • Burst",
                 color = Color(0xFFD6E4FF),
                 fontSize = 10.sp
             )
@@ -1559,14 +1699,18 @@ private fun AbilityLevelsModalContent(
 @Composable
 private fun SettingsModalContent(
     hud: AdventureHudSnapshot,
+    customMusicName: String?,
     onToggleSound: () -> Unit,
     onToggleHaptics: () -> Unit,
+    onOpenCustomHud: () -> Unit,
+    onPickCustomSong: () -> Unit,
+    onClearCustomSong: () -> Unit,
     onOpenDuel: () -> Unit,
     onClose: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         ModalHeader("SETTINGS", onClose)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             GlossyPillButton(
                 heightDp = 44.dp,
                 topColor = if (hud.soundEnabled) Color(0xFF7BE85A) else Color(0xFF90A4AE),
@@ -1584,7 +1728,7 @@ private fun SettingsModalContent(
                         tint = Color.White,
                         modifier = Modifier.size(20.dp)
                     )
-                    OutlinedArcadeText(if (hud.soundEnabled) "SOUND ON" else "SOUND OFF", fontSize = 13.sp, strokeWidth = 5f)
+                    OutlinedArcadeText(if (hud.soundEnabled) "SOUND ON" else "SOUND OFF", fontSize = 12.5.sp, strokeWidth = 5f)
                 }
             }
             GlossyPillButton(
@@ -1599,23 +1743,92 @@ private fun SettingsModalContent(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Default.Vibration, contentDescription = "Vibration", tint = Color.White, modifier = Modifier.size(20.dp))
-                    OutlinedArcadeText(if (hud.hapticsEnabled) "VIBE ON" else "VIBE OFF", fontSize = 13.sp, strokeWidth = 5f)
+                    OutlinedArcadeText(if (hud.hapticsEnabled) "VIBE ON" else "VIBE OFF", fontSize = 12.5.sp, strokeWidth = 5f)
                 }
             }
         }
-        GlossyPillButton(
-            heightDp = 42.dp,
-            topColor = Color(0xFFFF7043),
-            bottomColor = Color(0xFFD92616),
-            lipColor = Color(0xFF871107),
-            borderColor = Color(0xFF4D0802),
-            cornerDp = 12.dp,
-            onClick = onOpenDuel,
-            testTag = "btn_open_duel"
+
+        // Custom HUD & 1v1 Duel Mode row
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            GlossyPillButton(
+                heightDp = 44.dp,
+                topColor = Color(0xFFFFE74C),
+                bottomColor = Color(0xFFFF9800),
+                lipColor = Color(0xFFB35C00),
+                borderColor = Color(0xFF5D2D00),
+                cornerDp = 12.dp,
+                onClick = onOpenCustomHud,
+                testTag = "btn_open_custom_hud",
+                modifier = Modifier.weight(1f)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Default.Tune, contentDescription = "Custom HUD", tint = Color(0xFF3A1E00), modifier = Modifier.size(19.dp))
+                    OutlinedArcadeText(
+                        text = "CUSTOM HUD",
+                        fontSize = 12.5.sp,
+                        fillColor = Color(0xFF3E2000),
+                        strokeColor = Color(0xFFFFF8B0),
+                        strokeWidth = 3f
+                    )
+                }
+            }
+            GlossyPillButton(
+                heightDp = 44.dp,
+                topColor = Color(0xFFFF7043),
+                bottomColor = Color(0xFFD92616),
+                lipColor = Color(0xFF871107),
+                borderColor = Color(0xFF4D0802),
+                cornerDp = 12.dp,
+                onClick = onOpenDuel,
+                testTag = "btn_open_duel",
+                modifier = Modifier.weight(1f)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Default.SportsKabaddi, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
+                    OutlinedArcadeText("1V1 DUEL", fontSize = 12.5.sp, strokeWidth = 5f)
+                }
+            }
+        }
+
+        // Custom Song picker row (Audio file from device)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Default.SportsKabaddi, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                OutlinedArcadeText("1V1 DUEL MODE", fontSize = 14.sp, strokeWidth = 5f)
+            GlossyPillButton(
+                heightDp = 44.dp,
+                topColor = Color(0xFFCE93D8),
+                bottomColor = Color(0xFF8E24AA),
+                lipColor = Color(0xFF4A148C),
+                borderColor = Color(0xFF28064D),
+                cornerDp = 12.dp,
+                onClick = onPickCustomSong,
+                testTag = "btn_pick_custom_song",
+                modifier = Modifier.weight(1f)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Default.MusicNote, contentDescription = "Pick Song", tint = Color.White, modifier = Modifier.size(19.dp))
+                    OutlinedArcadeText(
+                        text = if (customMusicName.isNullOrBlank()) "CUSTOM SONG" else customMusicName.take(18),
+                        fontSize = 12.sp,
+                        strokeWidth = 4.5f
+                    )
+                }
+            }
+            if (!customMusicName.isNullOrBlank()) {
+                GlossyCircleButton(
+                    sizeDp = 42.dp,
+                    topColor = Color(0xFFFF7043),
+                    bottomColor = Color(0xFFD92616),
+                    lipColor = Color(0xFF871107),
+                    borderColor = Color(0xFF4D0802),
+                    testTag = "btn_clear_custom_song",
+                    contentDesc = "Remove Custom Song",
+                    onClick = onClearCustomSong
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = "Remove Song", tint = Color.White, modifier = Modifier.size(19.dp))
+                }
             }
         }
     }
@@ -1961,6 +2174,7 @@ fun LaddooDotIcon(sizeDp: Dp) {
 @Composable
 fun AdventureControlsOverlay(
     energyRatio: Float,
+    hudLayout: CustomHudLayout = CustomHudLayout(),
     onMoveChange: (Float, Float) -> Unit,
     onJump: () -> Unit,
     onDash: () -> Unit,
@@ -1969,106 +2183,125 @@ fun AdventureControlsOverlay(
     modifier: Modifier = Modifier
 ) {
     val burstReady = energyRatio >= 1f
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 18.dp, vertical = 10.dp)
     ) {
-        // Left: Glossy Colorful Joystick
-        AdventureJoystick(
-            onMove = onMoveChange,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(bottom = 8.dp, start = 4.dp)
-        )
+        val density = LocalDensity.current
+        val wPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
+        val hPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
 
-        // Right: Colorful Glossy 3D Action Buttons — ZERO TEXT, bold symbols only!
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(bottom = 4.dp, end = 4.dp),
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                GlossyActionCircleButton(
-                    symbol = FfActionIcon.BURST,
-                    sizeDp = 56.dp,
-                    topColor = if (burstReady) Color(0xFFFFEE58) else Color(0xFFBA68C8),
-                    bottomColor = if (burstReady) Color(0xFFFF7A00) else Color(0xFF6A1B9A),
-                    lipColor = if (burstReady) Color(0xFFA84300) else Color(0xFF3E0B5C),
-                    borderColor = if (burstReady) Color(0xFF5D2600) else Color(0xFF28063D),
-                    iconTint = Color.White,
-                    chargeProgress = energyRatio,
-                    testTag = "btn_adv_burst",
-                    contentDesc = "Burst",
-                    onPress = { onAction(InputAction.SHADOW) }
-                )
-                GlossyActionCircleButton(
-                    symbol = FfActionIcon.BLOCK,
-                    sizeDp = 58.dp,
-                    topColor = Color(0xFF52E5D6),
-                    bottomColor = Color(0xFF0097A7),
-                    lipColor = Color(0xFF005B66),
-                    borderColor = Color(0xFF003B42),
-                    iconTint = Color.White,
-                    testTag = "btn_adv_block",
-                    contentDesc = "Block",
-                    onHoldChange = onBlockChange
-                )
-                GlossyActionCircleButton(
-                    symbol = FfActionIcon.DASH,
-                    sizeDp = 58.dp,
-                    topColor = Color(0xFF64D2FF),
-                    bottomColor = Color(0xFF1572D9),
-                    lipColor = Color(0xFF0A4185),
-                    borderColor = Color(0xFF062854),
-                    iconTint = Color.White,
-                    testTag = "btn_adv_dash",
-                    contentDesc = "Dash",
-                    onPress = onDash
-                )
+        @Composable
+        fun place(id: HudControlId, content: @Composable (Dp) -> Unit) {
+            val cfg = hudLayout.get(id)
+            val scaledDp = (id.baseSizeDp * cfg.scale).coerceAtLeast(48f).dp
+            val sizePx = with(density) { scaledDp.toPx() }
+            val ox = (wPx * cfg.xFrac - sizePx * 0.5f).roundToInt()
+            val oy = (hPx * cfg.yFrac - sizePx * 0.5f).roundToInt()
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(ox, oy) }
+                    .alpha(cfg.alpha)
+            ) {
+                content(scaledDp)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
-                GlossyActionCircleButton(
-                    symbol = FfActionIcon.KICK,
-                    sizeDp = 68.dp,
-                    topColor = Color(0xFFFF7043),
-                    bottomColor = Color(0xFFD92616),
-                    lipColor = Color(0xFF871107),
-                    borderColor = Color(0xFF4D0802),
-                    iconTint = Color.White,
-                    testTag = "btn_adv_kick",
-                    contentDesc = "Kick",
-                    onPress = { onAction(InputAction.KICK) }
-                )
-                GlossyActionCircleButton(
-                    symbol = FfActionIcon.PUNCH,
-                    sizeDp = 74.dp,
-                    topColor = Color(0xFFFFE74C),
-                    bottomColor = Color(0xFFFF9800),
-                    lipColor = Color(0xFFB35C00),
-                    borderColor = Color(0xFF6E3500),
-                    iconTint = Color.White,
-                    testTag = "btn_adv_punch",
-                    contentDesc = "Punch",
-                    onPress = { onAction(InputAction.PUNCH) }
-                )
-                GlossyActionCircleButton(
-                    symbol = FfActionIcon.JUMP,
-                    sizeDp = 78.dp,
-                    topColor = Color(0xFF7BE85A),
-                    bottomColor = Color(0xFF289C2A),
-                    lipColor = Color(0xFF155E17),
-                    borderColor = Color(0xFF0E3D0F),
-                    iconTint = Color.White,
-                    testTag = "btn_adv_jump",
-                    contentDesc = "Jump",
-                    onPress = onJump
-                )
-            }
+        }
+
+        // Left: Glossy Colorful Joystick
+        place(HudControlId.JOYSTICK) { sz ->
+            AdventureJoystick(
+                onMove = onMoveChange,
+                sizeDp = sz
+            )
+        }
+
+        // Right / Custom-Positioned Glossy 3D Action Buttons
+        place(HudControlId.BURST) { sz ->
+            GlossyActionCircleButton(
+                symbol = FfActionIcon.BURST,
+                sizeDp = sz,
+                topColor = if (burstReady) Color(0xFFFFEE58) else Color(0xFFBA68C8),
+                bottomColor = if (burstReady) Color(0xFFFF7A00) else Color(0xFF6A1B9A),
+                lipColor = if (burstReady) Color(0xFFA84300) else Color(0xFF3E0B5C),
+                borderColor = if (burstReady) Color(0xFF5D2600) else Color(0xFF28063D),
+                iconTint = Color.White,
+                chargeProgress = energyRatio,
+                testTag = "btn_adv_burst",
+                contentDesc = "Burst",
+                onPress = { onAction(InputAction.SHADOW) }
+            )
+        }
+        place(HudControlId.BLOCK) { sz ->
+            GlossyActionCircleButton(
+                symbol = FfActionIcon.BLOCK,
+                sizeDp = sz,
+                topColor = Color(0xFF52E5D6),
+                bottomColor = Color(0xFF0097A7),
+                lipColor = Color(0xFF005B66),
+                borderColor = Color(0xFF003B42),
+                iconTint = Color.White,
+                testTag = "btn_adv_block",
+                contentDesc = "Block",
+                onHoldChange = onBlockChange
+            )
+        }
+        place(HudControlId.DASH) { sz ->
+            GlossyActionCircleButton(
+                symbol = FfActionIcon.DASH,
+                sizeDp = sz,
+                topColor = Color(0xFF64D2FF),
+                bottomColor = Color(0xFF1572D9),
+                lipColor = Color(0xFF0A4185),
+                borderColor = Color(0xFF062854),
+                iconTint = Color.White,
+                testTag = "btn_adv_dash",
+                contentDesc = "Dash",
+                onPress = onDash
+            )
+        }
+        place(HudControlId.KICK) { sz ->
+            GlossyActionCircleButton(
+                symbol = FfActionIcon.KICK,
+                sizeDp = sz,
+                topColor = Color(0xFFFF7043),
+                bottomColor = Color(0xFFD92616),
+                lipColor = Color(0xFF871107),
+                borderColor = Color(0xFF4D0802),
+                iconTint = Color.White,
+                testTag = "btn_adv_kick",
+                contentDesc = "Kick",
+                onPress = { onAction(InputAction.KICK) }
+            )
+        }
+        place(HudControlId.PUNCH) { sz ->
+            GlossyActionCircleButton(
+                symbol = FfActionIcon.PUNCH,
+                sizeDp = sz,
+                topColor = Color(0xFFFFE74C),
+                bottomColor = Color(0xFFFF9800),
+                lipColor = Color(0xFFB35C00),
+                borderColor = Color(0xFF6E3500),
+                iconTint = Color.White,
+                testTag = "btn_adv_punch",
+                contentDesc = "Punch",
+                onPress = { onAction(InputAction.PUNCH) }
+            )
+        }
+        place(HudControlId.JUMP) { sz ->
+            GlossyActionCircleButton(
+                symbol = FfActionIcon.JUMP,
+                sizeDp = sz,
+                topColor = Color(0xFF7BE85A),
+                bottomColor = Color(0xFF289C2A),
+                lipColor = Color(0xFF155E17),
+                borderColor = Color(0xFF0E3D0F),
+                iconTint = Color.White,
+                testTag = "btn_adv_jump",
+                contentDesc = "Jump",
+                onPress = onJump
+            )
         }
     }
 }
@@ -2076,13 +2309,14 @@ fun AdventureControlsOverlay(
 @Composable
 private fun AdventureJoystick(
     onMove: (Float, Float) -> Unit,
+    sizeDp: Dp = 134.dp,
     modifier: Modifier = Modifier
 ) {
     var knob by remember { mutableStateOf(Offset.Zero) }
     var active by remember { mutableStateOf(false) }
     Box(
         modifier = modifier
-            .size(134.dp)
+            .size(sizeDp)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)

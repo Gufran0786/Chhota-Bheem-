@@ -23,6 +23,7 @@ import com.example.game.model.MoveId
 import com.example.game.model.ParticleKind
 import com.example.game.model.WeaponType
 import com.example.game.render.SpriteRigCatalog
+import com.example.game.render.drawArticulatedAttackSprite
 import com.example.game.render.drawArticulatedLegsSprite
 import kotlin.math.PI
 import kotlin.math.abs
@@ -517,27 +518,48 @@ object ArcadeCgiRenderer {
         // Main Hyper-Detailed Height-Calibrated 3D CGI Sprite (with articulated running/jumping legs!)
         val useArticulatedLegs = isStance && !isDownState &&
             (f.move == MoveId.WALK_FWD || f.move == MoveId.WALK_BACK || f.move == MoveId.JUMP)
+        val useArticulatedAttack = isStance && !isDownState && f.move.isAttack
         withTransform({
             translate(left = pivot.x, top = drawTopY)
             rotate(degrees = rotDeg, pivot = rotPivot)
             scale(scaleX = flipSign * scaleX, scaleY = scaleY, pivot = Offset(0f, drawH * 0.5f))
         }) {
-            if (useArticulatedLegs) {
-                val strideFreq = if (f.move == MoveId.WALK_FWD) 14.2f else -11.4f
-                drawArticulatedLegsSprite(
-                    bmp = bmp,
-                    rig = SpriteRigCatalog.forSpriteRes(chosenRes),
-                    drawW = drawW,
-                    drawH = drawH,
-                    stridePhase = t * strideFreq + (if (f.isPlayer) 0f else 1.3f),
-                    strideIntensity = if (f.move == MoveId.WALK_FWD) 1.0f else 0.74f,
-                    isJumping = f.move == MoveId.JUMP,
-                    jumpVy = f.vy,
-                    facesRightNaturally = f.spriteFacesRight,
-                    colorFilter = colorFilter
-                )
-            } else {
-                drawImage(
+            when {
+                useArticulatedLegs -> {
+                    val strideFreq = if (f.move == MoveId.WALK_FWD) 14.2f else -11.4f
+                    drawArticulatedLegsSprite(
+                        bmp = bmp,
+                        rig = SpriteRigCatalog.forSpriteRes(chosenRes),
+                        drawW = drawW,
+                        drawH = drawH,
+                        stridePhase = t * strideFreq + (if (f.isPlayer) 0f else 1.3f),
+                        strideIntensity = if (f.move == MoveId.WALK_FWD) 1.0f else 0.74f,
+                        isJumping = f.move == MoveId.JUMP,
+                        jumpVy = f.vy,
+                        facesRightNaturally = f.spriteFacesRight,
+                        colorFilter = colorFilter
+                    )
+                }
+                useArticulatedAttack -> {
+                    val spec = com.example.game.model.MoveCatalog.get(f.move)
+                    val isKickMove = f.move == MoveId.KICK_1 || f.move == MoveId.KICK_2 ||
+                        f.move == MoveId.SWEEP || f.move == MoveId.FLYING_KICK
+                    drawArticulatedAttackSprite(
+                        bmp = bmp,
+                        rig = SpriteRigCatalog.forSpriteRes(chosenRes),
+                        drawW = drawW,
+                        drawH = drawH,
+                        attackProgress = (f.moveTime / (spec?.totalDuration ?: 0.36f).coerceAtLeast(0.08f)).coerceIn(0f, 1f),
+                        isKick = isKickMove,
+                        isSweep = f.move == MoveId.SWEEP,
+                        isUppercut = f.move == MoveId.UPPERCUT,
+                        isSpear = f.weapon == com.example.game.model.WeaponType.BO_STAFF || f.move == MoveId.HEAVY_SLASH,
+                        isAlternateCombo = f.move == MoveId.PUNCH_2 || f.move == MoveId.PUNCH_3 || f.move == MoveId.KICK_2,
+                        facesRightNaturally = f.spriteFacesRight,
+                        colorFilter = colorFilter
+                    )
+                }
+                else -> drawImage(
                     image = bmp,
                     dstOffset = IntOffset((-drawW * 0.5f).roundToInt(), (-drawH * 0.5f).roundToInt()),
                     dstSize = IntSize(drawW.roundToInt(), drawH.roundToInt()),

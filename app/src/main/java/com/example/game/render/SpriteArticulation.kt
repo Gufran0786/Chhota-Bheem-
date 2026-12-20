@@ -515,3 +515,190 @@ fun DrawScope.drawArticulatedLegsSprite(
         }
     }
 }
+
+/**
+ * Animates distinct Kick, Sweep, Punch, Uppercut, and Spear Thrust poses for characters
+ * whose attack uses a stance/single sprite bitmap, articulating legs and torso around the hip.
+ */
+fun DrawScope.drawArticulatedAttackSprite(
+    bmp: ImageBitmap,
+    rig: SpriteLegRig,
+    drawW: Float,
+    drawH: Float,
+    attackProgress: Float, // 0..1
+    isKick: Boolean,
+    isSweep: Boolean = false,
+    isUppercut: Boolean = false,
+    isSpear: Boolean = false,
+    isAlternateCombo: Boolean = false,
+    facesRightNaturally: Boolean,
+    colorFilter: ColorFilter? = null,
+    alpha: Float = 1f
+) {
+    val srcW = bmp.width
+    val srcH = bmp.height
+    if (srcW <= 2 || srcH <= 2) return
+
+    val leftDst = -drawW * 0.5f
+    val topDst = -drawH * 0.5f
+    val pxToDstX = drawW / srcW.toFloat()
+    val pxToDstY = drawH / srcH.toFloat()
+
+    val hipSrcY = (srcH * rig.hipYFraction).roundToInt().coerceIn(2, srcH - 4)
+    val upperBottomSrcY = (srcH * (rig.hipYFraction + rig.upperOverlapY)).roundToInt().coerceIn(hipSrcY, srcH)
+    val splitSrcX = (srcW * rig.legSplitXFraction).roundToInt().coerceIn(4, srcW - 4)
+    val keepLeftSrcX = (srcW * rig.upperKeepLeftXFraction).roundToInt().coerceIn(0, splitSrcX - 2)
+    val legOverlapPx = (srcW * rig.legOverlapX).roundToInt().coerceAtLeast(2)
+
+    val legLeftStartSrcX = keepLeftSrcX
+    val legLeftEndSrcX = (splitSrcX + legOverlapPx).coerceAtMost(srcW)
+    val legRightStartSrcX = (splitSrcX - legOverlapPx).coerceAtLeast(keepLeftSrcX)
+    val legRightEndSrcX = srcW
+
+    // Smooth windup (0..0.20) -> explosive snap (0.20..0.62) -> crisp recoil (0.62..1.0)
+    val p = attackProgress.coerceIn(0f, 1f)
+    val strike = when {
+        p < 0.20f -> -(p / 0.20f) * 0.25f
+        p < 0.55f -> ((p - 0.20f) / 0.35f).coerceIn(0f, 1f)
+        else -> (1f - (p - 0.55f) / 0.45f).coerceIn(0f, 1f)
+    }
+
+    // +1 means front is +x (right side of bitmap); -1 means front is -x (left side of bitmap)
+    val dir = if (facesRightNaturally) 1f else -1f
+
+    val frontLegAngle: Float
+    val backLegAngle: Float
+    val frontLift: Float
+    val torsoLeanAngle: Float
+    val torsoShiftX: Float
+    val torsoShiftY: Float
+
+    when {
+        isSweep -> {
+            frontLegAngle = -dir * (56f * strike)
+            backLegAngle = dir * (28f * max(0f, strike))
+            frontLift = drawH * 0.04f * max(0f, strike)
+            torsoLeanAngle = -dir * (18f * max(0f, strike))
+            torsoShiftX = dir * drawW * 0.05f * max(0f, strike)
+            torsoShiftY = drawH * 0.08f * max(0f, strike)
+        }
+        isKick -> {
+            val kickPeak = if (isAlternateCombo) 84f else 72f
+            frontLegAngle = -dir * (kickPeak * strike)
+            backLegAngle = dir * (24f * max(0f, strike))
+            frontLift = drawH * (if (isAlternateCombo) 0.13f else 0.10f) * max(0f, strike)
+            torsoLeanAngle = -dir * (16f * max(0f, strike))
+            torsoShiftX = dir * drawW * 0.03f * max(0f, strike)
+            torsoShiftY = -drawH * 0.02f * max(0f, strike)
+        }
+        isUppercut -> {
+            frontLegAngle = -dir * (22f * max(0f, strike))
+            backLegAngle = dir * (20f * max(0f, strike))
+            frontLift = drawH * 0.04f * max(0f, strike)
+            torsoLeanAngle = -dir * (10f * max(0f, strike))
+            torsoShiftX = dir * drawW * 0.06f * max(0f, strike)
+            torsoShiftY = -drawH * 0.06f * max(0f, strike)
+        }
+        isSpear -> {
+            frontLegAngle = -dir * (26f * max(0f, strike))
+            backLegAngle = dir * (28f * max(0f, strike))
+            frontLift = 0f
+            torsoLeanAngle = dir * (16f * strike)
+            torsoShiftX = dir * drawW * 0.09f * strike
+            torsoShiftY = 0f
+        }
+        else -> {
+            // Punch 1 / Punch 2 / Punch 3
+            val leanPeak = if (isAlternateCombo) 19f else 14f
+            frontLegAngle = -dir * (22f * max(0f, strike))
+            backLegAngle = dir * (24f * max(0f, strike))
+            frontLift = 0f
+            torsoLeanAngle = dir * (leanPeak * strike)
+            torsoShiftX = dir * drawW * (if (isAlternateCombo) 0.09f else 0.07f) * strike
+            torsoShiftY = -drawH * 0.015f * max(0f, strike)
+        }
+    }
+
+    val leftAngle = if (facesRightNaturally) backLegAngle else frontLegAngle
+    val rightAngle = if (facesRightNaturally) frontLegAngle else backLegAngle
+    val leftLift = if (facesRightNaturally) 0f else frontLift
+    val rightLift = if (facesRightNaturally) frontLift else 0f
+
+    val hipDstY = topDst + hipSrcY * pxToDstY
+    val leftHipDstX = leftDst + (splitSrcX - srcW * rig.hipOffsetX) * pxToDstX
+    val rightHipDstX = leftDst + (splitSrcX + srcW * rig.hipOffsetX) * pxToDstX
+    val backLegFilter = colorFilter ?: ColorFilter.tint(Color(0x1E0A0604), BlendMode.SrcAtop)
+
+    fun drawLegSlice(
+        startSrcX: Int,
+        endSrcX: Int,
+        pivotX: Float,
+        angleDeg: Float,
+        liftY: Float,
+        filter: ColorFilter?
+    ) {
+        val sliceW = (endSrcX - startSrcX).coerceAtLeast(1)
+        val sliceH = (srcH - hipSrcY).coerceAtLeast(1)
+        val dLeft = leftDst + startSrcX * pxToDstX
+        val dTop = hipDstY - liftY
+        val dW = sliceW * pxToDstX
+        val dH = sliceH * pxToDstY
+        withTransform({
+            rotate(degrees = angleDeg, pivot = Offset(pivotX, hipDstY - liftY * 0.35f))
+        }) {
+            drawImage(
+                image = bmp,
+                srcOffset = IntOffset(startSrcX, hipSrcY),
+                srcSize = IntSize(sliceW, sliceH),
+                dstOffset = IntOffset(dLeft.roundToInt(), dTop.roundToInt()),
+                dstSize = IntSize(dW.roundToInt().coerceAtLeast(1), dH.roundToInt().coerceAtLeast(1)),
+                alpha = alpha,
+                colorFilter = filter
+            )
+        }
+    }
+
+    // 1. Back leg braced first, then kicking/stepping front leg on top
+    if (facesRightNaturally) {
+        drawLegSlice(legLeftStartSrcX, legLeftEndSrcX, leftHipDstX, leftAngle, leftLift, backLegFilter)
+        drawLegSlice(legRightStartSrcX, legRightEndSrcX, rightHipDstX, rightAngle, rightLift, colorFilter)
+    } else {
+        drawLegSlice(legRightStartSrcX, legRightEndSrcX, rightHipDstX, rightAngle, rightLift, backLegFilter)
+        drawLegSlice(legLeftStartSrcX, legLeftEndSrcX, leftHipDstX, leftAngle, leftLift, colorFilter)
+    }
+
+    // 2. Upper body lunges or leans for kick balance
+    withTransform({
+        translate(left = torsoShiftX, top = torsoShiftY)
+        rotate(degrees = torsoLeanAngle, pivot = Offset(leftDst + splitSrcX * pxToDstX, hipDstY))
+    }) {
+        drawImage(
+            image = bmp,
+            srcOffset = IntOffset(0, 0),
+            srcSize = IntSize(srcW, upperBottomSrcY),
+            dstOffset = IntOffset(leftDst.roundToInt(), topDst.roundToInt()),
+            dstSize = IntSize(drawW.roundToInt().coerceAtLeast(1), (upperBottomSrcY * pxToDstY).roundToInt().coerceAtLeast(1)),
+            alpha = alpha,
+            colorFilter = colorFilter
+        )
+
+        if (keepLeftSrcX > 0) {
+            val lowerH = (srcH - upperBottomSrcY).coerceAtLeast(0)
+            if (lowerH > 0) {
+                drawImage(
+                    image = bmp,
+                    srcOffset = IntOffset(0, upperBottomSrcY),
+                    srcSize = IntSize(keepLeftSrcX, lowerH),
+                    dstOffset = IntOffset(leftDst.roundToInt(), (topDst + upperBottomSrcY * pxToDstY).roundToInt()),
+                    dstSize = IntSize(
+                        (keepLeftSrcX * pxToDstX).roundToInt().coerceAtLeast(1),
+                        (lowerH * pxToDstY).roundToInt().coerceAtLeast(1)
+                    ),
+                    alpha = alpha,
+                    colorFilter = colorFilter
+                )
+            }
+        }
+    }
+}
+

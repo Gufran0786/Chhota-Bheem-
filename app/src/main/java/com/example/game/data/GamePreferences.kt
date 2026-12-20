@@ -9,13 +9,16 @@ class GamePreferences(context: Context) {
     private val prefs = context.getSharedPreferences("shadow_blade_prefs", Context.MODE_PRIVATE)
 
     init {
-        if (!prefs.getBoolean(KEY_SHAOLIN_TEAMMATES_SEEDED, false)) {
-            val curActive = prefs.getStringSet(KEY_ACTIVE_TEAMMATES, null) ?: DEFAULT_ACTIVE_TEAMMATES
-            val seeded = (curActive + setOf("ming", "keechak", "mannu")).toSet()
-            prefs.edit()
-                .putStringSet(KEY_ACTIVE_TEAMMATES, seeded)
-                .putBoolean(KEY_SHAOLIN_TEAMMATES_SEEDED, true)
-                .apply()
+        if (!prefs.getBoolean(KEY_LOCK_ALL_TEAMMATES_V2, false)) {
+            val savedHero = prefs.getString(KEY_HERO_ID, "bheem") ?: "bheem"
+            val editor = prefs.edit()
+                .putStringSet(KEY_UNLOCKED_HEROES, DEFAULT_UNLOCKED_HEROES)
+                .putStringSet(KEY_ACTIVE_TEAMMATES, emptySet())
+                .putBoolean(KEY_LOCK_ALL_TEAMMATES_V2, true)
+            if (savedHero !in DEFAULT_UNLOCKED_HEROES) {
+                editor.putString(KEY_HERO_ID, "bheem")
+            }
+            editor.apply()
         }
     }
 
@@ -154,9 +157,65 @@ class GamePreferences(context: Context) {
         activeTeammateIds = if (heroId in cur) cur - heroId else cur + heroId
     }
 
+    fun getHeroBonusHp(heroId: String): Int =
+        prefs.getInt(KEY_HERO_BONUS_HP_PREFIX + heroId, 0).coerceAtLeast(0)
+
+    fun addHeroBonusHp(heroId: String, amount: Int = 10) {
+        val next = getHeroBonusHp(heroId) + amount
+        prefs.edit().putInt(KEY_HERO_BONUS_HP_PREFIX + heroId, next).apply()
+    }
+
+    fun getAllHeroBonusHp(): Map<String, Int> =
+        com.example.game.model.PlayableHeroes
+            .filter { it.id != "ryu" }
+            .associate { it.id to getHeroBonusHp(it.id) }
+
+    var customMusicUri: String?
+        get() = prefs.getString(KEY_CUSTOM_MUSIC_URI, null)
+        set(value) = prefs.edit().putString(KEY_CUSTOM_MUSIC_URI, value).apply()
+
+    var customMusicName: String?
+        get() = prefs.getString(KEY_CUSTOM_MUSIC_NAME, null)
+        set(value) = prefs.edit().putString(KEY_CUSTOM_MUSIC_NAME, value).apply()
+
+    fun getCustomHudLayout(): com.example.game.adventure.CustomHudLayout {
+        val map = com.example.game.adventure.HudControlId.entries.associateWith { id ->
+            val raw = prefs.getString(KEY_CUSTOM_HUD_PREFIX + id.name, null)
+            val fallback = com.example.game.adventure.CustomHudLayout.DEFAULT_CONTROLS.getValue(id)
+            if (raw.isNullOrBlank()) {
+                fallback
+            } else {
+                val parts = raw.split(',')
+                if (parts.size == 4) {
+                    com.example.game.adventure.HudButtonConfig(
+                        xFrac = (parts[0].toFloatOrNull() ?: fallback.xFrac).coerceIn(0.06f, 0.94f),
+                        yFrac = (parts[1].toFloatOrNull() ?: fallback.yFrac).coerceIn(0.16f, 0.91f),
+                        scale = (parts[2].toFloatOrNull() ?: fallback.scale).coerceIn(0.70f, 1.45f),
+                        alpha = (parts[3].toFloatOrNull() ?: fallback.alpha).coerceIn(0.35f, 1.0f)
+                    )
+                } else {
+                    fallback
+                }
+            }
+        }
+        return com.example.game.adventure.CustomHudLayout(map)
+    }
+
+    fun saveCustomHudLayout(layout: com.example.game.adventure.CustomHudLayout) {
+        val editor = prefs.edit()
+        com.example.game.adventure.HudControlId.entries.forEach { id ->
+            val cfg = layout.get(id)
+            editor.putString(
+                KEY_CUSTOM_HUD_PREFIX + id.name,
+                "${cfg.xFrac},${cfg.yFrac},${cfg.scale},${cfg.alpha}"
+            )
+        }
+        editor.apply()
+    }
+
     companion object {
-        private val DEFAULT_UNLOCKED_HEROES = setOf("bheem", "ryu", "chutki", "raju", "ming", "keechak", "mannu")
-        private val DEFAULT_ACTIVE_TEAMMATES = setOf("chutki", "raju", "ming", "keechak", "mannu")
+        private val DEFAULT_UNLOCKED_HEROES = setOf("bheem", "ryu")
+        private val DEFAULT_ACTIVE_TEAMMATES = emptySet<String>()
         private const val KEY_HERO_ID = "hero_id"
         private const val KEY_WEAPON = "weapon"
         private const val KEY_ARENA = "arena"
@@ -178,6 +237,10 @@ class GamePreferences(context: Context) {
         private const val KEY_SHIELD_START = "shield_start_owned"
         private const val KEY_UNLOCKED_HEROES = "unlocked_heroes"
         private const val KEY_ACTIVE_TEAMMATES = "active_teammates"
-        private const val KEY_SHAOLIN_TEAMMATES_SEEDED = "shaolin_teammates_seeded_v1"
+        private const val KEY_LOCK_ALL_TEAMMATES_V2 = "lock_all_teammates_v2"
+        private const val KEY_HERO_BONUS_HP_PREFIX = "hero_bonus_hp_"
+        private const val KEY_CUSTOM_HUD_PREFIX = "custom_hud_"
+        private const val KEY_CUSTOM_MUSIC_URI = "custom_music_uri"
+        private const val KEY_CUSTOM_MUSIC_NAME = "custom_music_name"
     }
 }

@@ -95,6 +95,9 @@ class AdventureEngine(
             else PlayableHeroes.first()
         }
 
+    private fun effectiveMaxHp(hero: HeroProfile): Float =
+        hero.maxHp + prefs.getHeroBonusHp(hero.id).toFloat()
+
     // Player Hero state
     var px: Float = 1.6f
     var py: Float = 0f
@@ -102,9 +105,9 @@ class AdventureEngine(
     var pvy: Float = 0f
     var pFacing: Float = 1f
     var pGrounded: Boolean = true
-    var pMaxHp: Float = selectedHero.maxHp
-    var pHp: Float = selectedHero.maxHp
-    var pTrailHp: Float = selectedHero.maxHp
+    var pMaxHp: Float = effectiveMaxHp(selectedHero)
+    var pHp: Float = pMaxHp
+    var pTrailHp: Float = pMaxHp
     var pEnergy: Float = 0f
     var pMove: MoveId = MoveId.IDLE
     var pMoveTime: Float = 0f
@@ -175,6 +178,8 @@ class AdventureEngine(
     private var hudPublishTimer = 0f
     private var koOverlayDelay = 0f
     private var pFootDustTimer = 0f
+    private var barrierCalloutCooldown = 0f
+    private var useAltKickNext = false
 
     var renderTick: Long = 0L
         private set
@@ -305,6 +310,28 @@ class AdventureEngine(
         return true
     }
 
+    fun upgradeHeroHp(heroId: String): Boolean {
+        val hero = PlayableHeroes.firstOrNull { it.id == heroId } ?: return false
+        if (prefs.totalCoins < 1000) return false
+        prefs.totalCoins -= 1000
+        prefs.addHeroBonusHp(hero.id, 10)
+        if (selectedHero.id == hero.id) {
+            val nextMax = effectiveMaxHp(hero)
+            pMaxHp = nextMax
+            if (screen != AdventureScreenState.PLAYING) {
+                pHp = nextMax
+                pTrailHp = nextMax
+            } else {
+                pHp = min(nextMax, pHp + 10f)
+                pTrailHp = max(pTrailHp, pHp)
+            }
+        }
+        sound.play(SoundEngine.Sfx.VICTORY_CHIME, 0.78f)
+        onHaptic(false)
+        publishHud()
+        return true
+    }
+
     fun unlockOrSelectHero(heroId: String): Boolean {
         val hero = PlayableHeroes.firstOrNull { it.id == heroId } ?: return false
         if (!prefs.isHeroUnlocked(hero.id)) {
@@ -317,10 +344,11 @@ class AdventureEngine(
             sound.play(SoundEngine.Sfx.COIN_PICKUP, 0.48f)
         }
         prefs.selectedHeroId = hero.id
-        pMaxHp = hero.maxHp
+        val nextMax = effectiveMaxHp(hero)
+        pMaxHp = nextMax
         if (screen != AdventureScreenState.PLAYING) {
-            pHp = hero.maxHp
-            pTrailHp = hero.maxHp
+            pHp = nextMax
+            pTrailHp = nextMax
         }
         publishHud()
         return true
@@ -342,10 +370,11 @@ class AdventureEngine(
         // Keep Bheem as main controlled hero when assembling teammates!
         prefs.selectedHeroId = "bheem"
         val bheem = PlayableHeroes.first()
-        pMaxHp = bheem.maxHp
+        val nextMax = effectiveMaxHp(bheem)
+        pMaxHp = nextMax
         if (screen != AdventureScreenState.PLAYING) {
-            pHp = bheem.maxHp
-            pTrailHp = bheem.maxHp
+            pHp = nextMax
+            pTrailHp = nextMax
         }
         publishHud()
         return true
@@ -368,10 +397,11 @@ class AdventureEngine(
 
     fun refreshFromPreferences() {
         val hero = selectedHero
-        pMaxHp = hero.maxHp
+        val nextMax = effectiveMaxHp(hero)
+        pMaxHp = nextMax
         if (screen != AdventureScreenState.PLAYING) {
-            pHp = hero.maxHp
-            pTrailHp = hero.maxHp
+            pHp = nextMax
+            pTrailHp = nextMax
         }
         publishHud()
     }
@@ -379,15 +409,16 @@ class AdventureEngine(
     private fun loadLevel(levelNumber: Int, startPlaying: Boolean) {
         currentLevel = AdventureStages.level(currentStageId, levelNumber)
         val hero = selectedHero
+        val nextMax = effectiveMaxHp(hero)
         px = 1.6f
         py = 0f
         pvx = 0f
         pvy = 0f
         pFacing = 1f
         pGrounded = true
-        pMaxHp = hero.maxHp
-        pHp = hero.maxHp
-        pTrailHp = hero.maxHp
+        pMaxHp = nextMax
+        pHp = nextMax
+        pTrailHp = nextMax
         val consumeBurst = startPlaying && prefs.burstStartOwned
         val consumeShield = startPlaying && prefs.shieldStartOwned
         if (consumeBurst) prefs.burstStartOwned = false
@@ -415,6 +446,7 @@ class AdventureEngine(
         lastSafeX = 1.6f
         lastSafeY = 0f
         spikeCooldown = 0f
+        barrierCalloutCooldown = 0f
         koOverlayDelay = 0f
         bossArenaLocked = false
         bossDefeated = false
@@ -507,8 +539,8 @@ class AdventureEngine(
                     stanceSpriteRes = th.stanceSpriteRes,
                     bodyScale = th.bodyScale,
                     stanceBodyFraction = th.stanceBodyFraction,
-                    fistDamage = th.fistDamage ?: 5f,
-                    kickDamage = th.kickDamage ?: 5f,
+                    fistDamage = th.fistDamage ?: 15f,
+                    kickDamage = th.kickDamage ?: 15f,
                     usesSpear = th.defaultWeapon == WeaponType.BO_STAFF,
                     spriteFacesRight = th.spriteFacesRight,
                     x = (px - (idx + 1) * 1.15f).coerceAtLeast(0.4f),
@@ -575,7 +607,11 @@ class AdventureEngine(
                 } else if (moveInputY < -0.48f) {
                     startPlayerAttack(MoveId.UPPERCUT, duration = 0.36f, lunge = 2.6f)
                 } else {
-                    val next = if (pMove == MoveId.PUNCH_1 && pMoveTime > 0.14f) MoveId.PUNCH_2 else MoveId.PUNCH_1
+                    val next = when {
+                        pMove == MoveId.PUNCH_1 && pMoveTime > 0.12f -> MoveId.PUNCH_2
+                        pMove == MoveId.PUNCH_2 && pMoveTime > 0.12f -> MoveId.PUNCH_3
+                        else -> MoveId.PUNCH_1
+                    }
                     startPlayerAttack(next, duration = 0.31f, lunge = 2.8f)
                 }
             }
@@ -585,7 +621,9 @@ class AdventureEngine(
                 } else if (moveInputY < -0.48f) {
                     startPlayerAttack(MoveId.SWEEP, duration = 0.38f, lunge = 3.4f)
                 } else {
-                    startPlayerAttack(MoveId.KICK_1, duration = 0.36f, lunge = 3.2f)
+                    useAltKickNext = !useAltKickNext
+                    val kickMove = if (useAltKickNext) MoveId.KICK_2 else MoveId.KICK_1
+                    startPlayerAttack(kickMove, duration = 0.36f, lunge = 3.2f)
                 }
             }
             InputAction.SHADOW -> {
@@ -609,7 +647,7 @@ class AdventureEngine(
         pAttackHitIds.clear()
         pvx = pFacing * lunge
         sound.play(
-            if (moveId == MoveId.KICK_1 || moveId == MoveId.FLYING_KICK || moveId == MoveId.PUNCH_3)
+            if (moveId == MoveId.KICK_1 || moveId == MoveId.KICK_2 || moveId == MoveId.FLYING_KICK || moveId == MoveId.PUNCH_3)
                 SoundEngine.Sfx.WHOOSH_HEAVY else SoundEngine.Sfx.WHOOSH_LIGHT,
             0.66f
         )
@@ -682,9 +720,10 @@ class AdventureEngine(
             stepEnemy(e, dt)
         }
 
-        // Check Finish Gate!
+        // Check Finish Gate! Every villain (common & boss) must be defeated first.
         if (screen == AdventureScreenState.PLAYING) {
-            val bossAllowsExit = !currentLevel.isBossLevel || bossDefeated
+            val allEnemiesDefeated = enemies.all { it.isKoDown }
+            val bossAllowsExit = allEnemiesDefeated && (!currentLevel.isBossLevel || bossDefeated)
             if (bossAllowsExit && px >= currentLevel.lengthX - 0.85f) {
                 completeLevel()
             }
@@ -729,6 +768,7 @@ class AdventureEngine(
         if (pLandSquashTimer > 0f) pLandSquashTimer = max(0f, pLandSquashTimer - dt)
         if (pHealGlowTimer > 0f) pHealGlowTimer = max(0f, pHealGlowTimer - dt)
         if (spikeCooldown > 0f) spikeCooldown = max(0f, spikeCooldown - dt)
+        if (barrierCalloutCooldown > 0f) barrierCalloutCooldown = max(0f, barrierCalloutCooldown - dt)
         if (coyoteTimer > 0f) coyoteTimer = max(0f, coyoteTimer - dt)
         if (jumpBufferTimer > 0f) jumpBufferTimer = max(0f, jumpBufferTimer - dt)
         if (pComboResetTimer > 0f) {
@@ -859,10 +899,25 @@ class AdventureEngine(
         py += pvy * dt
         px += pvx * dt
 
-        // World bounds (plus lock left edge inside Boss Arena!)
+        // World bounds + Villain Progression Barrier (must fight & defeat every villain before advancing!)
         val leftWall = if (bossArenaLocked) currentLevel.lengthX - 12.2f else 0.8f
         val rightWall = if (currentLevel.isBossLevel && !bossDefeated) currentLevel.lengthX - 1.4f else currentLevel.lengthX + 0.8f
-        px = px.coerceIn(leftWall, rightWall)
+        val blockingEnemy = enemies.filter { !it.isKoDown }.minByOrNull { it.x }
+        val villainBarrierX = when {
+            blockingEnemy == null -> rightWall
+            blockingEnemy.isBoss -> rightWall
+            else -> (blockingEnemy.x + 1.55f).coerceAtMost(rightWall)
+        }
+        val clampedMaxX = min(rightWall, villainBarrierX)
+        if (px > clampedMaxX) {
+            px = clampedMaxX
+            if (pvx > 0f) pvx = 0f
+            if (blockingEnemy != null && !blockingEnemy.isBoss && barrierCalloutCooldown <= 0f) {
+                spawnCallout(px, py + 1.55f, "DEFEAT ${blockingEnemy.name}!", 0xFFFF7043, 1.02f)
+                barrierCalloutCooldown = 1.25f
+            }
+        }
+        px = px.coerceIn(leftWall, clampedMaxX.coerceAtLeast(leftWall))
 
         // Check Boss Arena trigger on Level 5
         if (currentLevel.isBossLevel && !bossArenaLocked && !bossDefeated && px >= currentLevel.lengthX - 11.4f) {
@@ -1059,7 +1114,7 @@ class AdventureEngine(
                 if (e.enemyKind == EnemyKind.KIRMADA_SOUL && e.hp > 0f && e.hp < KIRMADA_SOUL_TRANSFORM_HP && !e.transformedToKirmada) {
                     transformKirmadaSoulToKirmada(e)
                 }
-                if (e.enemyKind == EnemyKind.MAYANDRI && e.hp > 0f && e.hp < 100f && !e.transformedToKirmada) {
+                if (e.enemyKind == EnemyKind.MAYANDRI && e.hp > 0f && e.hp < 250f && !e.transformedToKirmada) {
                     transformMayandriToBlackPanther(e)
                 }
 
@@ -1105,7 +1160,7 @@ class AdventureEngine(
         if (e.enemyKind == EnemyKind.KIRMADA_SOUL && e.hp > 0f && e.hp < KIRMADA_SOUL_TRANSFORM_HP && !e.transformedToKirmada) {
             transformKirmadaSoulToKirmada(e)
         }
-        if (e.enemyKind == EnemyKind.MAYANDRI && e.hp > 0f && e.hp < 100f && !e.transformedToKirmada) {
+        if (e.enemyKind == EnemyKind.MAYANDRI && e.hp > 0f && e.hp < 250f && !e.transformedToKirmada) {
             transformMayandriToBlackPanther(e)
         }
 
@@ -1463,13 +1518,22 @@ class AdventureEngine(
                         e.move = when {
                             !e.isBoss && e.enemyKind.isAlien() -> MoveId.PUNCH_1
                             e.enemyKind == EnemyKind.KAIFU ->
-                                if (rng.nextFloat() < 0.50f) MoveId.KICK_1 else MoveId.PUNCH_1
+                                when (rng.nextInt(4)) {
+                                    0 -> MoveId.KICK_1
+                                    1 -> MoveId.KICK_2
+                                    2 -> MoveId.PUNCH_2
+                                    else -> MoveId.PUNCH_1
+                                }
                             e.enemyKind == EnemyKind.KAIFU_SOLDIER ->
-                                if (rng.nextFloat() < 0.50f) MoveId.KICK_1 else MoveId.PUNCH_1
+                                when (rng.nextInt(3)) {
+                                    0 -> MoveId.KICK_1
+                                    1 -> MoveId.PUNCH_2
+                                    else -> MoveId.PUNCH_1
+                                }
                             e.enemyKind == EnemyKind.MASKED_SOLDIER ->
-                                if (rng.nextFloat() < 0.45f) MoveId.HEAVY_SLASH else MoveId.PUNCH_1
-                            rng.nextFloat() < 0.35f -> MoveId.KICK_1
-                            else -> MoveId.PUNCH_1
+                                if (rng.nextFloat() < 0.55f) MoveId.HEAVY_SLASH else MoveId.KICK_1
+                            rng.nextFloat() < 0.42f -> if (rng.nextBoolean()) MoveId.KICK_1 else MoveId.KICK_2
+                            else -> if (rng.nextBoolean()) MoveId.PUNCH_2 else MoveId.PUNCH_1
                         }
                         e.moveTime = 0f
                         e.attackHitDone = false
@@ -1676,9 +1740,15 @@ class AdventureEngine(
                 .filter { !it.isKoDown && (!it.isBoss || bossArenaLocked) && abs(it.x - c.x) <= 3.6f && abs(it.y - c.y) <= 2.2f }
                 .minByOrNull { abs(it.x - c.x) }
 
+            val blockingEnemy = enemies.filter { !it.isKoDown }.minByOrNull { it.x }
+            val barrierLimit = when {
+                blockingEnemy == null -> currentLevel.lengthX + 0.5f
+                blockingEnemy.isBoss -> currentLevel.lengthX - 1.1f
+                else -> (blockingEnemy.x + 1.55f).coerceAtMost(currentLevel.lengthX + 0.5f)
+            }
             val formationX = (px - pFacing * (1.15f + idx * 0.92f)).coerceIn(
                 if (bossArenaLocked) currentLevel.lengthX - 12.0f else 0.5f,
-                currentLevel.lengthX + 0.5f
+                barrierLimit
             )
 
             if (nearbyEnemy != null && abs(nearbyEnemy.x - px) <= 6.2f) {
@@ -1697,7 +1767,11 @@ class AdventureEngine(
                     } else {
                         val isKick = c.useKickNext
                         c.useKickNext = !isKick
-                        c.move = if (isKick) MoveId.KICK_1 else MoveId.PUNCH_1
+                        c.move = if (isKick) {
+                            if ((idx + rng.nextInt(2)) % 2 == 0) MoveId.KICK_1 else MoveId.KICK_2
+                        } else {
+                            if ((idx + rng.nextInt(2)) % 2 == 0) MoveId.PUNCH_1 else MoveId.PUNCH_2
+                        }
                         c.moveTime = 0f
                         c.attackCooldown = 0.75f
                         c.vx = c.facing * (if (isKick) 2.3f else 2.0f)
@@ -1973,6 +2047,7 @@ class AdventureEngine(
             heroPortraitRes = hero.portraitRes,
             unlockedHeroIds = prefs.unlockedHeroIds,
             activeTeammateIds = prefs.activeTeammateIds,
+            heroBonusHpMap = prefs.getAllHeroBonusHp(),
             levelNumber = currentLevel.levelNumber,
             levelTitle = currentLevel.title,
             levelSubtitle = currentLevel.subtitle,

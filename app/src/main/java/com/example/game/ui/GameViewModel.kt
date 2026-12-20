@@ -8,6 +8,8 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.lifecycle.AndroidViewModel
 import com.example.game.adventure.AdventureEngine
+import com.example.game.adventure.CustomHudLayout
+import com.example.game.audio.MusicPlayer
 import com.example.game.audio.SoundEngine
 import com.example.game.data.GamePreferences
 import com.example.game.engine.CombatEngine
@@ -15,6 +17,12 @@ import com.example.game.engine.CombatEngine
 class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = GamePreferences(application)
     val soundEngine = SoundEngine()
+    val musicPlayer = MusicPlayer(application)
+
+    init {
+        musicPlayer.setSoundEnabled(prefs.soundEnabled)
+        musicPlayer.playUri(prefs.customMusicUri)
+    }
 
     private val vibrator: Vibrator? = runCatching {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -38,6 +46,25 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         onHaptic = ::performHaptic
     )
 
+    val customMusicName: String?
+        get() = prefs.customMusicName
+
+    fun setCustomMusic(uriString: String?, displayName: String?) {
+        prefs.customMusicUri = uriString
+        prefs.customMusicName = displayName
+        musicPlayer.playUri(uriString)
+    }
+
+    fun syncMusicSound() {
+        musicPlayer.setSoundEnabled(prefs.soundEnabled)
+    }
+
+    fun getCustomHudLayout(): CustomHudLayout = prefs.getCustomHudLayout()
+
+    fun saveCustomHudLayout(layout: CustomHudLayout) {
+        prefs.saveCustomHudLayout(layout)
+    }
+
     private fun performHaptic(heavy: Boolean) {
         if (!prefs.hapticsEnabled) return
         val v = vibrator ?: return
@@ -55,6 +82,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
+        musicPlayer.stopAndRelease()
         soundEngine.release()
     }
 }

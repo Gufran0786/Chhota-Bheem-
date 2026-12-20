@@ -354,13 +354,16 @@ class CombatEngine(
         enemy.weapon = opp.weapon
     }
 
+    private fun effectiveHeroMaxHp(hero: HeroProfile): Float =
+        hero.maxHp + prefs.getHeroBonusHp(hero.id).toFloat()
+
     private fun setupAmbientMenuDuel() {
         mode = GameMode.MENU
         val hero = currentHero
         val opp = currentOpponent
         applyHeroToPlayer(hero)
         applyOpponentToEnemy(opp)
-        player.resetForRound(-2.1f, 1f, hero.maxHp)
+        player.resetForRound(-2.1f, 1f, effectiveHeroMaxHp(hero))
         enemy.resetForRound(2.1f, -1f, opp.maxHp)
         clearEffects()
         timeScale = 1f
@@ -490,7 +493,7 @@ class CombatEngine(
         } else {
             opp.maxHp * selectedDifficulty.enemyHpScale * (1f + opponentIndex * 0.06f)
         }
-        player.resetForRound(-2.35f, 1f, hero.maxHp)
+        player.resetForRound(-2.35f, 1f, effectiveHeroMaxHp(hero))
         enemy.resetForRound(2.35f, -1f, enemyHp)
         roundTimerSec = 99f
         clearEffects()

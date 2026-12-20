@@ -1,6 +1,9 @@
 package com.example.game.ui
 
+import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -36,6 +39,8 @@ import com.example.game.adventure.AdventureResultOverlay
 import com.example.game.adventure.AdventureScreenState
 import com.example.game.adventure.AdventureStageMapOverlay
 import com.example.game.adventure.AdventureStageSelectOverlay
+import com.example.game.adventure.CustomHudEditorOverlay
+import com.example.game.audio.MusicPlayer
 import com.example.game.model.ArenaId
 import com.example.game.model.DojoOpponents
 import com.example.game.model.GameMode
@@ -43,6 +48,8 @@ import com.example.game.model.InputAction
 import com.example.game.model.PlayableHeroes
 import com.example.game.render.ArcadeCgiRenderer.renderScene
 import com.example.ui.theme.InkVoid
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private enum class AppTopMode {
     ADVENTURE,
@@ -58,14 +65,38 @@ fun ShadowBladeApp(
     val hud by engine.hudState.collectAsStateWithLifecycle()
     val advHud by advEngine.hudState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
-    val resources = LocalContext.current.resources
+    val context = LocalContext.current
+    val resources = context.resources
 
     // Default directly to Ninja Arashi–style "Chhota Bheem aur Krishna" 5-Level Stage!
     var topMode by remember { mutableStateOf(AppTopMode.ADVENTURE) }
+    var customHudLayout by remember { mutableStateOf(viewModel.getCustomHudLayout()) }
+    var showCustomHudEditor by remember { mutableStateOf(false) }
+    var customMusicName by remember { mutableStateOf(viewModel.customMusicName) }
 
-    // Preload all unique 3D CGI fighter pose sprites + arena backdrops once into GPU memory
-    val sprites: Map<Int, ImageBitmap> = remember(resources) {
-        val ids = buildSet {
+    val songPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            val displayName = MusicPlayer.resolveDisplayName(context, uri)
+            customMusicName = displayName
+            viewModel.setCustomMusic(uri.toString(), displayName)
+        }
+    }
+
+    // Decode all 3D CGI fighter pose sprites + arena backdrops asynchronously on IO thread
+    // so MainActivity never blocks the UI thread or misses SurfaceSyncGroup's 1000ms deadline.
+    var sprites by remember(resources) { mutableStateOf<Map<Int, ImageBitmap>>(emptyMap()) }
+    var arenaBitmaps by remember(resources) { mutableStateOf<Map<Int, ImageBitmap>>(emptyMap()) }
+
+    LaunchedEffect(resources) {
+        val allSpriteIds = buildSet {
             PlayableHeroes.forEach { h ->
                 add(h.stanceSpriteRes)
                 add(h.punchSpriteRes)
@@ -79,28 +110,50 @@ fun ShadowBladeApp(
                 add(o.portraitRes)
             }
         }
-        ids.associateWith { resId -> ImageBitmap.imageResource(resources, resId) }
+        val activeArenaRes = advHud.arena.drawableRes
+        val priorityArena = withContext(Dispatchers.IO) {
+            mapOf(activeArenaRes to ImageBitmap.imageResource(resources, activeArenaRes))
+        }
+        arenaBitmaps = priorityArena
+
+        val decodedSprites = withContext(Dispatchers.IO) {
+            allSpriteIds.associateWith { resId -> ImageBitmap.imageResource(resources, resId) }
+        }
+        sprites = decodedSprites
+
+        val allArenas = withContext(Dispatchers.IO) {
+            ArenaId.entries.associate { arena ->
+                arena.drawableRes to (priorityArena[arena.drawableRes] ?: ImageBitmap.imageResource(resources, arena.drawableRes))
+            }
+        }
+        arenaBitmaps = allArenas
     }
 
-    val arenaBitmaps: Map<Int, ImageBitmap> = remember(resources) {
-        ArenaId.entries.associate { it.drawableRes to ImageBitmap.imageResource(resources, it.drawableRes) }
-    }
-
-    // Auto-pause active gameplay when app backgrounds
+    // Auto-pause active gameplay & background song when app backgrounds
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) {
                 engine.pauseGame()
                 advEngine.pause()
+                viewModel.musicPlayer.onPause()
+            } else if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.musicPlayer.onResume()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Drive active engine smoothly at display refresh rate
+    val isAdventureMenuOccluded = topMode == AppTopMode.ADVENTURE && (
+        advHud.screen == AdventureScreenState.STAGE_MAP ||
+            advHud.screen == AdventureScreenState.STAGE_SELECT ||
+            advHud.screen == AdventureScreenState.LEVEL_SELECT
+        )
+
+    // Drive active engine smoothly at display refresh rate when gameplay or 1v1 Duel is visible
     var frameCounter by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(topMode) {
+    LaunchedEffect(topMode, isAdventureMenuOccluded) {
+        if (isAdventureMenuOccluded) return@LaunchedEffect
         var lastNanos = 0L
         while (true) {
             withFrameNanos { frameNanos ->
@@ -145,19 +198,33 @@ fun ShadowBladeApp(
             .background(InkVoid)
     ) {
         if (topMode == AppTopMode.ADVENTURE) {
-            // Side-scrolling sunlit Ninja Arashi world ("Chhota Bheem aur Krishna" — 5 Levels!)
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                @Suppress("UNUSED_EXPRESSION")
-                frameCounter
-                renderAdventure(
-                    engine = advEngine,
-                    sprites = sprites,
-                    backdropBmp = arenaBitmaps[advHud.arena.drawableRes]
-                )
+            if (!isAdventureMenuOccluded) {
+                // Side-scrolling sunlit Ninja Arashi world
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    @Suppress("UNUSED_EXPRESSION")
+                    frameCounter
+                    renderAdventure(
+                        engine = advEngine,
+                        sprites = sprites,
+                        backdropBmp = arenaBitmaps[advHud.arena.drawableRes]
+                    )
+                }
             }
 
-            when (advHud.screen) {
-                AdventureScreenState.STAGE_MAP -> {
+            when {
+                showCustomHudEditor -> {
+                    CustomHudEditorOverlay(
+                        initialLayout = customHudLayout,
+                        backdropRes = advHud.arena.drawableRes,
+                        onSave = { updated ->
+                            customHudLayout = updated
+                            viewModel.saveCustomHudLayout(updated)
+                            showCustomHudEditor = false
+                        },
+                        onCancel = { showCustomHudEditor = false }
+                    )
+                }
+                advHud.screen == AdventureScreenState.STAGE_MAP -> {
                     AdventureStageMapOverlay(
                         hud = advHud,
                         onPlayLevel = { lvl -> advEngine.startLevel(lvl) },
@@ -167,32 +234,44 @@ fun ShadowBladeApp(
                             engine.returnToMenu()
                             topMode = AppTopMode.DUEL
                         },
-                        onToggleSound = { advEngine.toggleSound() },
+                        onToggleSound = {
+                            advEngine.toggleSound()
+                            viewModel.syncMusicSound()
+                        },
                         onToggleHaptics = { advEngine.toggleHaptics() },
                         onBuyBurstStart = { advEngine.buyBurstStart() },
                         onBuyShieldStart = { advEngine.buyShieldStart() },
                         onSelectOrUnlockHero = { id -> advEngine.unlockOrSelectHero(id) },
                         onToggleTeammate = { id -> advEngine.toggleTeammate(id) },
-                        onSetAllTeammates = { en -> advEngine.setAllTeammatesEnabled(en) }
+                        onSetAllTeammates = { en -> advEngine.setAllTeammatesEnabled(en) },
+                        onUpgradeHeroHp = { id -> advEngine.upgradeHeroHp(id) },
+                        customMusicName = customMusicName,
+                        onOpenCustomHud = { showCustomHudEditor = true },
+                        onPickCustomSong = { songPickerLauncher.launch(arrayOf("audio/*")) },
+                        onClearCustomSong = {
+                            customMusicName = null
+                            viewModel.setCustomMusic(null, null)
+                        }
                     )
                 }
-                AdventureScreenState.STAGE_SELECT -> {
+                advHud.screen == AdventureScreenState.STAGE_SELECT -> {
                     AdventureStageSelectOverlay(
                         onSelectStage = { stageId -> advEngine.selectStage(stageId) },
                         onBackHome = { advEngine.openStageMap() }
                     )
                 }
-                AdventureScreenState.LEVEL_SELECT -> {
+                advHud.screen == AdventureScreenState.LEVEL_SELECT -> {
                     AdventureLevelSelectOverlay(
                         hud = advHud,
                         onPlayLevel = { lvl -> advEngine.startLevel(lvl) },
                         onBackToStages = { advEngine.openStageSelect() }
                     )
                 }
-                AdventureScreenState.PLAYING -> {
+                advHud.screen == AdventureScreenState.PLAYING -> {
                     AdventureHud(hud = advHud, onPause = { advEngine.pause() })
                     AdventureControlsOverlay(
                         energyRatio = advHud.energyRatio,
+                        hudLayout = customHudLayout,
                         onMoveChange = { x, y ->
                             advEngine.moveInputX = x
                             advEngine.moveInputY = y
@@ -203,7 +282,7 @@ fun ShadowBladeApp(
                         onAction = { a -> advEngine.triggerAction(a) }
                     )
                 }
-                AdventureScreenState.PAUSED -> {
+                advHud.screen == AdventureScreenState.PAUSED -> {
                     AdventureHud(hud = advHud, onPause = { advEngine.resume() })
                     AdventurePauseOverlay(
                         onResume = { advEngine.resume() },
@@ -211,9 +290,9 @@ fun ShadowBladeApp(
                         onStageMap = { advEngine.openStageMap() }
                     )
                 }
-                AdventureScreenState.LEVEL_CLEAR,
-                AdventureScreenState.GAME_OVER,
-                AdventureScreenState.STAGE_COMPLETE -> {
+                advHud.screen == AdventureScreenState.LEVEL_CLEAR ||
+                    advHud.screen == AdventureScreenState.GAME_OVER ||
+                    advHud.screen == AdventureScreenState.STAGE_COMPLETE -> {
                     AdventureHud(hud = advHud, onPause = {})
                     AdventureResultOverlay(
                         hud = advHud,
@@ -258,7 +337,10 @@ fun ShadowBladeApp(
                         onSelectArena = { a -> engine.selectArena(a) },
                         onSelectOpponent = { i -> engine.selectOpponent(i) },
                         onSelectDifficulty = { d -> engine.selectDifficulty(d) },
-                        onToggleSound = { engine.toggleSound() },
+                        onToggleSound = {
+                            engine.toggleSound()
+                            viewModel.syncMusicSound()
+                        },
                         onToggleHaptics = { engine.toggleHaptics() },
                         onBackToAdventure = {
                             advEngine.refreshFromPreferences()

@@ -22,6 +22,7 @@ import com.example.R
 import com.example.game.model.MoveId
 import com.example.game.model.ParticleKind
 import com.example.game.render.SpriteRigCatalog
+import com.example.game.render.drawArticulatedAttackSprite
 import com.example.game.render.drawArticulatedLegsSprite
 import kotlin.math.PI
 import kotlin.math.abs
@@ -191,10 +192,39 @@ object AdventureRenderer {
             }
         }
 
-        // 5. Majestic Glowing Finish Gate at destination!
+        // 5. Majestic Glowing Finish Gate at destination! Unlocks only after ALL villains & bosses are defeated.
         val gateX = level.lengthX
+        val allEnemiesDefeated = engine.enemies.all { it.isKoDown }
         if (gateX in (minVisX - 3f)..(maxVisX + 3f)) {
-            drawFinishGate(gateX, ::worldToScreen, ppm, engine.worldTime, unlocked = !level.isBossLevel || engine.hudState.value.bossDefeated)
+            drawFinishGate(
+                gateX,
+                ::worldToScreen,
+                ppm,
+                engine.worldTime,
+                unlocked = allEnemiesDefeated && (!level.isBossLevel || engine.hudState.value.bossDefeated)
+            )
+        }
+
+        // 5.5. Subtle Glowing Encounter Barrier ahead of next living villain when player approaches
+        val blockingEnemy = engine.enemies.filter { !it.isKoDown }.minByOrNull { it.x }
+        if (blockingEnemy != null && !blockingEnemy.isBoss) {
+            val barrierX = (blockingEnemy.x + 1.55f).coerceAtMost(level.lengthX - 0.8f)
+            if (barrierX in (minVisX - 2f)..(maxVisX + 2f) && abs(engine.px - barrierX) <= 5.5f) {
+                val bBot = worldToScreen(barrierX, 0f)
+                val bTop = worldToScreen(barrierX, 2.75f)
+                val pulse = 0.55f + 0.45f * sin(engine.worldTime * 8f)
+                drawLine(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, Color(0xAAFF7043).copy(alpha = 0.42f * pulse), Color(0xCCFF5252).copy(alpha = 0.58f * pulse)),
+                        startY = bTop.y,
+                        endY = bBot.y
+                    ),
+                    start = bTop,
+                    end = bBot,
+                    strokeWidth = 8f,
+                    cap = StrokeCap.Round
+                )
+            }
         }
 
         // 6. Hill Climb Racing Gold Coins & Healing Motichoor Laddoos (1 Laddoo = +10 HP)!
@@ -249,30 +279,33 @@ object AdventureRenderer {
         for (e in engine.enemies.sortedByDescending { it.isKoDown }) {
             if (e.x < minVisX - 4f || e.x > maxVisX + 4f) continue
             val isAtk = e.move.isAttack && !e.isKoDown
+            val isKickMove = e.move == MoveId.KICK_1 || e.move == MoveId.KICK_2 ||
+                e.move == MoveId.FLYING_KICK || e.move == MoveId.SWEEP
             val bmp = when (e.enemyKind) {
                 EnemyKind.KYTO -> kytoBmp
                 EnemyKind.KIRMADA_SOUL -> if (isAtk) kirmadaSoulAttack else kirmadaSoulStance
                 EnemyKind.KIRMADA -> if (isAtk) kirmadaAttack else kirmadaStance
                 EnemyKind.MAYANDRI -> if (isAtk) mayandriAttack else mayandriStance
                 EnemyKind.BLACK_PANTHER -> blackPantherBmp
-                EnemyKind.KAIFU_SOLDIER -> if (isAtk) kaifuSoldierAttack else kaifuSoldierStance
-                EnemyKind.MASKED_SOLDIER -> if (isAtk) maskedSoldierAttack else maskedSoldierStance
+                EnemyKind.KAIFU_SOLDIER -> if (isAtk && !isKickMove) kaifuSoldierAttack else kaifuSoldierStance
+                EnemyKind.MASKED_SOLDIER -> if (isAtk && !isKickMove) maskedSoldierAttack else maskedSoldierStance
                 EnemyKind.KAIFU -> when {
                     !isAtk -> kaifuStance
-                    e.move == MoveId.KICK_1 || e.move == MoveId.KICK_2 ||
-                        e.move == MoveId.FLYING_KICK || e.move == MoveId.SWEEP -> kaifuKick
+                    isKickMove -> kaifuKick
                     else -> kaifuPunch
                 }
-                EnemyKind.PETRA_SOLDIER -> if (isAtk) petraSoldierAttack else petraSoldierStance
-                EnemyKind.BAZIR -> if (isAtk) bazirAttack else bazirStance
-                EnemyKind.KALA_HATH -> if (isAtk) kalaHathAttack else kalaHathStance
-                EnemyKind.ZOMBIE -> if (isAtk) zombieAttack else zombieStance
+                EnemyKind.PETRA_SOLDIER -> if (isAtk && !isKickMove) petraSoldierAttack else petraSoldierStance
+                EnemyKind.BAZIR -> if (isAtk && !isKickMove) bazirAttack else bazirStance
+                EnemyKind.KALA_HATH -> if (isAtk && !isKickMove) kalaHathAttack else kalaHathStance
+                EnemyKind.ZOMBIE -> if (isAtk && !isKickMove) zombieAttack else zombieStance
                 EnemyKind.ALIEN_BLUE -> alienBlue
                 EnemyKind.ALIEN_RED -> alienRed
                 EnemyKind.ALIEN_GREEN -> alienGreen
-                EnemyKind.DAANAV -> if (isAtk) daanavAttack else daanavStance
+                EnemyKind.DAANAV -> if (isAtk && !isKickMove) daanavAttack else daanavStance
             } ?: continue
-            drawEnemyFighter(e, bmp, engine.worldTime, ::worldToScreen, ppm)
+            val useStanceShape = !isAtk || isKickMove && e.enemyKind != EnemyKind.KAIFU ||
+                e.enemyKind == EnemyKind.KYTO || e.enemyKind == EnemyKind.BLACK_PANTHER || e.enemyKind.isAlien()
+            drawEnemyFighter(e, bmp, useStanceShape, engine.worldTime, ::worldToScreen, ppm)
         }
 
         // 8.8. Teammate Companions (all unlocked active Dholakpur heroes fighting alongside Bheem)
@@ -911,7 +944,8 @@ object AdventureRenderer {
             ppm = ppm,
             worldTime = engine.worldTime
         )
-        val isKick = engine.pMove == MoveId.KICK_1 || engine.pMove == MoveId.SWEEP || engine.pMove == MoveId.FLYING_KICK
+        val isKick = engine.pMove == MoveId.KICK_1 || engine.pMove == MoveId.KICK_2 ||
+            engine.pMove == MoveId.SWEEP || engine.pMove == MoveId.FLYING_KICK
         val showAtkFx = engine.pMove.isAttack && engine.pMoveTime >= engine.pMoveDuration * 0.16f && engine.pMoveTime <= engine.pMoveDuration * 0.72f
 
         val flip = if (hero.spriteFacesRight) {
@@ -975,13 +1009,14 @@ object AdventureRenderer {
         }
 
         val useHeroLegs = !engine.pIsKoDown && (engine.pMove == MoveId.WALK_FWD || engine.pMove == MoveId.JUMP)
+        val useArticulatedHeroAttack = !engine.pIsKoDown && engine.pMove.isAttack && isStance
         withTransform({
             translate(left = pivot.x, top = drawTopY)
             rotate(degrees = motion.rotDeg, pivot = rotPivot)
             scale(scaleX = flip * motion.scaleX, scaleY = motion.scaleY, pivot = Offset(0f, drawH * 0.5f))
         }) {
-            if (useHeroLegs) {
-                drawArticulatedLegsSprite(
+            when {
+                useHeroLegs -> drawArticulatedLegsSprite(
                     bmp = bmp,
                     rig = SpriteRigCatalog.forSpriteRes(hero.stanceSpriteRes),
                     drawW = drawW,
@@ -993,8 +1028,21 @@ object AdventureRenderer {
                     facesRightNaturally = hero.spriteFacesRight,
                     colorFilter = colorFilter
                 )
-            } else {
-                drawImage(
+                useArticulatedHeroAttack -> drawArticulatedAttackSprite(
+                    bmp = bmp,
+                    rig = SpriteRigCatalog.forSpriteRes(hero.stanceSpriteRes),
+                    drawW = drawW,
+                    drawH = drawH,
+                    attackProgress = (engine.pMoveTime / engine.pMoveDuration.coerceAtLeast(0.08f)).coerceIn(0f, 1f),
+                    isKick = isKick,
+                    isSweep = engine.pMove == MoveId.SWEEP,
+                    isUppercut = engine.pMove == MoveId.UPPERCUT,
+                    isSpear = hero.defaultWeapon == com.example.game.model.WeaponType.BO_STAFF || engine.pMove == MoveId.HEAVY_SLASH,
+                    isAlternateCombo = engine.pMove == MoveId.PUNCH_2 || engine.pMove == MoveId.PUNCH_3 || engine.pMove == MoveId.KICK_2,
+                    facesRightNaturally = hero.spriteFacesRight,
+                    colorFilter = colorFilter
+                )
+                else -> drawImage(
                     image = bmp,
                     dstOffset = IntOffset((-drawW * 0.5f).roundToInt(), (-drawH * 0.5f).roundToInt()),
                     dstSize = IntSize(drawW.roundToInt(), drawH.roundToInt()),
@@ -1058,13 +1106,13 @@ object AdventureRenderer {
     private fun DrawScope.drawEnemyFighter(
         e: AdventureEnemy,
         bmp: ImageBitmap,
+        isStance: Boolean,
         t: Float,
         worldToScreen: (Float, Float) -> Offset,
         ppm: Float
     ) {
         val baseH = (2.15f * ppm * e.bodyScale).coerceAtLeast(46f)
-        val isStance = !e.move.isAttack || e.isKoDown
-        val drawH = if (isStance) baseH / e.stanceBodyFraction.coerceIn(0.6f, 1.1f) else baseH
+        val drawH = if (isStance || e.isKoDown) baseH / e.stanceBodyFraction.coerceIn(0.6f, 1.1f) else baseH
         val aspect = bmp.width.toFloat() / bmp.height.toFloat().coerceAtLeast(1f)
         val drawW = drawH * aspect
         val foot = worldToScreen(e.x, e.y)
@@ -1161,31 +1209,34 @@ object AdventureRenderer {
             else -> null
         }
 
+        val enemyRig = when (e.enemyKind) {
+            EnemyKind.KIRMADA_SOUL -> SpriteRigCatalog.KIRMADA_SOUL
+            EnemyKind.KIRMADA -> SpriteRigCatalog.KIRMADA
+            EnemyKind.MAYANDRI -> SpriteRigCatalog.MAYANDRI
+            EnemyKind.BLACK_PANTHER -> SpriteRigCatalog.BLACK_PANTHER
+            EnemyKind.KAIFU_SOLDIER -> SpriteRigCatalog.KAIFU_SOLDIER
+            EnemyKind.MASKED_SOLDIER -> SpriteRigCatalog.MASKED_SOLDIER
+            EnemyKind.KAIFU -> SpriteRigCatalog.KAIFU
+            EnemyKind.ZOMBIE -> SpriteRigCatalog.ZOMBIE
+            EnemyKind.ALIEN_BLUE, EnemyKind.ALIEN_RED -> SpriteRigCatalog.ALIEN_STOCKY
+            EnemyKind.ALIEN_GREEN -> SpriteRigCatalog.ALIEN_SLENDER
+            EnemyKind.KYTO -> SpriteRigCatalog.KYTO
+            EnemyKind.PETRA_SOLDIER -> SpriteRigCatalog.PETRA_SOLDIER
+            EnemyKind.BAZIR -> SpriteRigCatalog.BAZIR
+            EnemyKind.KALA_HATH -> SpriteRigCatalog.KALA_HATH
+            EnemyKind.DAANAV -> SpriteRigCatalog.DAANAV
+        }
         val useEnemyLegs = !e.isKoDown && (e.move == MoveId.WALK_FWD || e.move == MoveId.JUMP)
+        val isEnemyKick = e.move == MoveId.KICK_1 || e.move == MoveId.KICK_2 || e.move == MoveId.SWEEP || e.move == MoveId.FLYING_KICK
+        val useArticulatedEnemyAttack = !e.isKoDown && e.move.isAttack && isStance
+        val enemyAtkEnd = if (e.isBoss) 0.34f else if (e.enemyKind.isAlien()) 0.58f else 0.66f
         withTransform({
             translate(left = pivot.x, top = drawTopY)
             rotate(degrees = motion.rotDeg, pivot = rotPivot)
             scale(scaleX = flip * motion.scaleX, scaleY = motion.scaleY, pivot = Offset(0f, drawH * 0.5f))
         }) {
-            if (useEnemyLegs) {
-                val enemyRig = when (e.enemyKind) {
-                    EnemyKind.KIRMADA_SOUL -> SpriteRigCatalog.KIRMADA_SOUL
-                    EnemyKind.KIRMADA -> SpriteRigCatalog.KIRMADA
-                    EnemyKind.MAYANDRI -> SpriteRigCatalog.MAYANDRI
-                    EnemyKind.BLACK_PANTHER -> SpriteRigCatalog.BLACK_PANTHER
-                    EnemyKind.KAIFU_SOLDIER -> SpriteRigCatalog.KAIFU_SOLDIER
-                    EnemyKind.MASKED_SOLDIER -> SpriteRigCatalog.MASKED_SOLDIER
-                    EnemyKind.KAIFU -> SpriteRigCatalog.KAIFU
-                    EnemyKind.ZOMBIE -> SpriteRigCatalog.ZOMBIE
-                    EnemyKind.ALIEN_BLUE, EnemyKind.ALIEN_RED -> SpriteRigCatalog.ALIEN_STOCKY
-                    EnemyKind.ALIEN_GREEN -> SpriteRigCatalog.ALIEN_SLENDER
-                    EnemyKind.KYTO -> SpriteRigCatalog.KYTO
-                    EnemyKind.PETRA_SOLDIER -> SpriteRigCatalog.PETRA_SOLDIER
-                    EnemyKind.BAZIR -> SpriteRigCatalog.BAZIR
-                    EnemyKind.KALA_HATH -> SpriteRigCatalog.KALA_HATH
-                    EnemyKind.DAANAV -> SpriteRigCatalog.DAANAV
-                }
-                drawArticulatedLegsSprite(
+            when {
+                useEnemyLegs -> drawArticulatedLegsSprite(
                     bmp = bmp,
                     rig = enemyRig,
                     drawW = drawW,
@@ -1197,8 +1248,20 @@ object AdventureRenderer {
                     facesRightNaturally = false,
                     colorFilter = colorFilter
                 )
-            } else {
-                drawImage(
+                useArticulatedEnemyAttack -> drawArticulatedAttackSprite(
+                    bmp = bmp,
+                    rig = enemyRig,
+                    drawW = drawW,
+                    drawH = drawH,
+                    attackProgress = (e.moveTime / enemyAtkEnd).coerceIn(0f, 1f),
+                    isKick = isEnemyKick,
+                    isSweep = e.move == MoveId.SWEEP,
+                    isSpear = e.move == MoveId.HEAVY_SLASH,
+                    isAlternateCombo = e.move == MoveId.KICK_2 || e.move == MoveId.PUNCH_2,
+                    facesRightNaturally = false,
+                    colorFilter = colorFilter
+                )
+                else -> drawImage(
                     image = bmp,
                     dstOffset = IntOffset((-drawW * 0.5f).roundToInt(), (-drawH * 0.5f).roundToInt()),
                     dstSize = IntSize(drawW.roundToInt(), drawH.roundToInt()),
@@ -1387,14 +1450,15 @@ object AdventureRenderer {
         val drawTopY = pivot.y - drawH * 0.5f
         val rotPivot = Offset(0f, drawH * 0.5f)
         val useCompLegs = comp.move == MoveId.WALK_FWD || comp.move == MoveId.JUMP
+        val compIsKick = comp.move == MoveId.KICK_1 || comp.move == MoveId.KICK_2
 
         withTransform({
             translate(left = pivot.x, top = drawTopY)
             rotate(degrees = motion.rotDeg, pivot = rotPivot)
             scale(scaleX = flip * motion.scaleX, scaleY = motion.scaleY, pivot = Offset(0f, drawH * 0.5f))
         }) {
-            if (useCompLegs) {
-                drawArticulatedLegsSprite(
+            when {
+                useCompLegs -> drawArticulatedLegsSprite(
                     bmp = bmp,
                     rig = SpriteRigCatalog.forSpriteRes(comp.stanceSpriteRes),
                     drawW = drawW,
@@ -1405,8 +1469,18 @@ object AdventureRenderer {
                     jumpVy = comp.vy,
                     facesRightNaturally = comp.spriteFacesRight
                 )
-            } else {
-                drawImage(
+                comp.move.isAttack -> drawArticulatedAttackSprite(
+                    bmp = bmp,
+                    rig = SpriteRigCatalog.forSpriteRes(comp.stanceSpriteRes),
+                    drawW = drawW,
+                    drawH = drawH,
+                    attackProgress = (comp.moveTime / 0.34f).coerceIn(0f, 1f),
+                    isKick = compIsKick,
+                    isSpear = comp.usesSpear || comp.move == MoveId.HEAVY_SLASH,
+                    isAlternateCombo = comp.move == MoveId.KICK_2 || comp.move == MoveId.PUNCH_2,
+                    facesRightNaturally = comp.spriteFacesRight
+                )
+                else -> drawImage(
                     image = bmp,
                     dstOffset = IntOffset((-drawW * 0.5f).roundToInt(), (-drawH * 0.5f).roundToInt()),
                     dstSize = IntSize(drawW.roundToInt(), drawH.roundToInt())
@@ -1436,7 +1510,7 @@ object AdventureRenderer {
                     strokeWidth = 7f,
                     cap = StrokeCap.Round
                 )
-            } else if (comp.move == MoveId.KICK_1) {
+            } else if (compIsKick) {
                 val arcR = baseH * 0.50f
                 val arcCx = pivot.x + comp.facing * baseH * 0.30f
                 val arcCy = pivot.y - baseH * 0.38f

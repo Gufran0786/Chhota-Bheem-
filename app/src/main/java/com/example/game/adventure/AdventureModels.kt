@@ -19,80 +19,80 @@ const val LADDOO_HEAL_HP = 10f
 const val BHEEM_HEIGHT_FEET = 4.0f
 const val BHEEM_BODY_SCALE = 0.74f
 const val BHEEM_MAX_HP = 200f
-const val BHEEM_FIST_DMG = 10f
-const val BHEEM_KICK_DMG = 15f
+const val BHEEM_FIST_DMG = 25f
+const val BHEEM_KICK_DMG = 35f
 const val DAANAV_HEIGHT_FEET = 6.0f
 const val DAANAV_BODY_SCALE = 1.11f
 const val DAANAV_STANCE_BODY_FRACTION = 0.803f
-const val DAANAV_MAX_HP = 20f
-const val DAANAV_WEAPON_DMG = 10f
+const val DAANAV_MAX_HP = 100f
+const val DAANAV_WEAPON_DMG = 20f
 const val ZOMBIE_HEIGHT_FEET = 5.5f
 const val ZOMBIE_BODY_SCALE = 1.0175f
 const val ZOMBIE_STANCE_BODY_FRACTION = 1.0f
-const val ZOMBIE_MAX_HP = 20f
-const val ZOMBIE_HIT_DMG = 10f
+const val ZOMBIE_MAX_HP = 100f
+const val ZOMBIE_HIT_DMG = 20f
 const val ALIEN_TALL_HEIGHT_FEET = 4.0f
 const val ALIEN_SHORT_HEIGHT_FEET = 3.5f
 const val ALIEN_BODY_SCALE_TALL = 0.74f
 const val ALIEN_BODY_SCALE_SHORT = 0.6475f
 const val ALIEN_STANCE_BODY_FRACTION = 1.0f
-const val ALIEN_MAX_HP = 25f
-const val ALIEN_GUN_DMG = 12f
+const val ALIEN_MAX_HP = 100f
+const val ALIEN_GUN_DMG = 20f
 const val KYTO_HEIGHT_FEET = 5.0f
 const val KYTO_BODY_SCALE = 0.925f
 const val KYTO_STANCE_BODY_FRACTION = 1.0f
-const val KYTO_MAX_HP = 200f
-const val KYTO_GUN_DMG = 15f
+const val KYTO_MAX_HP = 500f
+const val KYTO_GUN_DMG = 50f
 const val PETRA_SOLDIER_HEIGHT_FEET = 5.0f
 const val PETRA_SOLDIER_BODY_SCALE = 0.925f
 const val PETRA_SOLDIER_STANCE_BODY_FRACTION = 1.0f
-const val PETRA_SOLDIER_MAX_HP = 20f
-const val PETRA_SOLDIER_SWORD_DMG = 10f
+const val PETRA_SOLDIER_MAX_HP = 100f
+const val PETRA_SOLDIER_SWORD_DMG = 20f
 const val BAZIR_HEIGHT_FEET = 6.0f
 const val BAZIR_BODY_SCALE = 1.11f
 const val BAZIR_STANCE_BODY_FRACTION = 1.0f
-const val BAZIR_MAX_HP = 30f
-const val BAZIR_HIT_DMG = 12f
+const val BAZIR_MAX_HP = 100f
+const val BAZIR_HIT_DMG = 20f
 const val KALA_HATH_HEIGHT_FEET = 6.0f
 const val KALA_HATH_BODY_SCALE = 1.11f
 const val KALA_HATH_STANCE_BODY_FRACTION = 1.0f
-const val KALA_HATH_MAX_HP = 200f
-const val KALA_HATH_HIT_DMG = 16f
+const val KALA_HATH_MAX_HP = 500f
+const val KALA_HATH_HIT_DMG = 50f
 const val KIRMADA_SOUL_HEIGHT_FEET = 6.5f
 const val KIRMADA_SOUL_BODY_SCALE = 1.2025f
 const val KIRMADA_SOUL_STANCE_BODY_FRACTION = 1.0f
-const val KIRMADA_SOUL_MAX_HP = 200f
-const val KIRMADA_SOUL_HIT_DMG = 20f
-const val KIRMADA_SOUL_TRANSFORM_HP = 100f
+const val KIRMADA_SOUL_MAX_HP = 500f
+const val KIRMADA_SOUL_HIT_DMG = 50f
+const val KIRMADA_SOUL_TRANSFORM_HP = 250f
 const val KIRMADA_HEIGHT_FEET = 9.0f
 const val KIRMADA_BODY_SCALE = 1.665f
 const val KIRMADA_STANCE_BODY_FRACTION = 0.834f
-const val KIRMADA_MAX_HP = 150f
-const val KIRMADA_WEAPON_DMG = 15f
+const val KIRMADA_MAX_HP = 500f
+const val KIRMADA_WEAPON_DMG = 50f
 const val MAYANDRI_HEIGHT_FEET = 5.0f
 const val MAYANDRI_BODY_SCALE = 0.925f
 const val MAYANDRI_STANCE_BODY_FRACTION = 1.0f
-const val MAYANDRI_MAX_HP = 200f
-const val MAYANDRI_HIT_DMG = 20f
+const val MAYANDRI_MAX_HP = 500f
+const val MAYANDRI_HIT_DMG = 50f
 const val BLACK_PANTHER_HEIGHT_FEET = 4.0f
 const val BLACK_PANTHER_BODY_SCALE = 0.85f
-const val BLACK_PANTHER_MAX_HP = 120f
-const val BLACK_PANTHER_HIT_DMG = 20f
+const val BLACK_PANTHER_MAX_HP = 500f
+const val BLACK_PANTHER_HIT_DMG = 50f
 const val KAIFU_SOLDIER_HEIGHT_FEET = 5.0f
 const val KAIFU_SOLDIER_BODY_SCALE = 0.925f
 const val KAIFU_SOLDIER_STANCE_BODY_FRACTION = 1.0f
-const val KAIFU_SOLDIER_MAX_HP = 30f
-const val KAIFU_SOLDIER_HIT_DMG = 17f
+const val KAIFU_SOLDIER_MAX_HP = 100f
+const val KAIFU_SOLDIER_HIT_DMG = 20f
 const val MASKED_SOLDIER_HEIGHT_FEET = 5.0f
 const val MASKED_SOLDIER_BODY_SCALE = 0.925f
 const val MASKED_SOLDIER_STANCE_BODY_FRACTION = 0.94f
-const val MASKED_SOLDIER_MAX_HP = 30f
-const val MASKED_SOLDIER_HIT_DMG = 17f
+const val MASKED_SOLDIER_MAX_HP = 100f
+const val MASKED_SOLDIER_HIT_DMG = 20f
 const val KAIFU_HEIGHT_FEET = 6.0f
 const val KAIFU_BODY_SCALE = 1.11f
 const val KAIFU_STANCE_BODY_FRACTION = 1.0f
 const val KAIFU_MAX_HP = 500f
-const val KAIFU_HIT_DMG = 25f
+const val KAIFU_HIT_DMG = 50f
 
 enum class EnemyKind {
     DAANAV,
@@ -273,8 +273,9 @@ data class AdventureHudSnapshot(
     val selectedHeroId: String = "bheem",
     val heroName: String = "BHEEM",
     val heroPortraitRes: Int = com.example.R.drawable.sprite_bheem_stance,
-    val unlockedHeroIds: Set<String> = setOf("bheem", "ryu", "chutki", "raju", "ming", "keechak", "mannu"),
-    val activeTeammateIds: Set<String> = setOf("chutki", "raju", "ming", "keechak", "mannu"),
+    val unlockedHeroIds: Set<String> = setOf("bheem", "ryu"),
+    val activeTeammateIds: Set<String> = emptySet(),
+    val heroBonusHpMap: Map<String, Int> = emptyMap(),
     val levelNumber: Int = 1,
     val levelTitle: String = "SUNLIT TRAIL",
     val levelSubtitle: String = "Beat the Daanavs & reach the Gate",
@@ -345,8 +346,8 @@ object KrishnaStageCatalog {
 
     private fun buildProgressiveLevel(lvl: Int): AdventureLevelDef {
         val isBoss = (lvl == 20)
-        // Strictly longer every single level: Lvl 1 = 44m -> Lvl 20 = 139m!
-        val lengthX = 44f + (lvl - 1) * 5.0f
+        // Expanded progressive distances: Lvl 1 = 88m -> Lvl 20 = 240m!
+        val lengthX = 88f + (lvl - 1) * 8.0f
         val arena = when {
             isBoss -> ArenaId.CRIMSON
             lvl <= 5 -> if (lvl % 2 == 1) ArenaId.CLIFF else ArenaId.BAMBOO
@@ -367,9 +368,9 @@ object KrishnaStageCatalog {
         val chunkSpan = (routeEnd - 6.0f) / chunkCount
 
         // Difficulty ramps smoothly from Level 1 to Level 20
-        val maxPits = (1 + (lvl - 1) / 3).coerceAtMost(8)
-        val maxSpikes = (1 + (lvl - 1) / 2).coerceAtMost(9)
-        val targetEnemies = if (isBoss) 8 else (2 + ((lvl - 1) * 11) / 18).coerceIn(2, 13)
+        val maxPits = (2 + (lvl - 1) / 2).coerceAtMost(14)
+        val maxSpikes = (2 + (lvl - 1) / 2).coerceAtMost(16)
+        val targetEnemies = if (isBoss) 14 else (5 + (lvl - 1)).coerceIn(5, 24)
         val pitWidth = (2.15f + (lvl - 1) * 0.048f).coerceAtMost(3.05f)
         val spikeWidth = (0.88f + (lvl - 1) * 0.012f).coerceAtMost(1.12f)
 
@@ -442,12 +443,14 @@ object KrishnaStageCatalog {
         }
 
         if (isBoss) {
-            // Level 20 Finale: High side ledges + Laddoos + 9 ft First Boss KIRMADA (150 HP, 15 HP yellow laser)!
+            // Level 20 Finale: High side ledges + Laddoos + 9 ft Boss KIRMADA (500 HP, 50 HP yellow laser)!
             val arenaStart = lengthX - 18.5f
             platforms.add(PlatformDef(x = arenaStart + 1.5f, y = 2.25f, width = 3.0f))
             platforms.add(PlatformDef(x = lengthX - 6.8f, y = 2.25f, width = 3.0f))
             collectibles.add(CollectibleSpawn(arenaStart + 3.0f, 3.05f, CollectibleKind.LADDOO))
             collectibles.add(CollectibleSpawn(lengthX - 5.3f, 3.05f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(arenaStart + 7.5f, 0.90f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(lengthX - 10.5f, 0.90f, CollectibleKind.LADDOO))
             collectibles.addAll(coinArc(arenaStart + 5.6f, 2.85f, 1.25f, 5, 1.15f))
             enemies.add(
                 EnemySpawn(
@@ -462,7 +465,7 @@ object KrishnaStageCatalog {
 
         val daanavCount = enemies.count { !it.isBoss }
         val subtitle = if (isBoss) {
-            "FINAL BOSS • Defeat Kirmada (150 HP)!"
+            "FINAL BOSS • Defeat Kirmada (500 HP)!"
         } else {
             "${lengthX.toInt()}m Run • Defeat $daanavCount Daanavs"
         }
@@ -521,8 +524,8 @@ object PatliputraStageCatalog {
 
     private fun buildProgressiveLevel(lvl: Int): AdventureLevelDef {
         val isBoss = (lvl == 20)
-        // Longer and tougher than Stage 1: Lvl 1 = 50m -> Lvl 20 = 164m!
-        val lengthX = 50f + (lvl - 1) * 6.0f
+        // Expanded Patliputra route: Lvl 1 = 96m -> Lvl 20 = 257.5m!
+        val lengthX = 96f + (lvl - 1) * 8.5f
         val arena = when {
             isBoss -> ArenaId.CRIMSON
             lvl <= 6 -> if (lvl % 2 == 1) ArenaId.BAMBOO else ArenaId.STORM
@@ -540,9 +543,9 @@ object PatliputraStageCatalog {
         val chunkCount = ((routeEnd - 6.0f) / 7.5f).toInt().coerceAtLeast(4)
         val chunkSpan = (routeEnd - 6.0f) / chunkCount
 
-        val maxPits = (2 + (lvl - 1) / 3).coerceAtMost(9)
-        val maxSpikes = (2 + (lvl - 1) / 2).coerceAtMost(11)
-        val targetEnemies = if (isBoss) 10 else (3 + ((lvl - 1) * 12) / 18).coerceIn(3, 15)
+        val maxPits = (2 + (lvl - 1) / 2).coerceAtMost(14)
+        val maxSpikes = (2 + (lvl - 1) / 2).coerceAtMost(16)
+        val targetEnemies = if (isBoss) 15 else (6 + (lvl - 1)).coerceIn(6, 25)
         val pitWidth = (2.25f + (lvl - 1) * 0.048f).coerceAtMost(3.15f)
         val spikeWidth = (0.92f + (lvl - 1) * 0.012f).coerceAtMost(1.16f)
 
@@ -643,6 +646,8 @@ object PatliputraStageCatalog {
             platforms.add(PlatformDef(x = lengthX - 6.8f, y = 2.25f, width = 3.0f))
             collectibles.add(CollectibleSpawn(arenaStart + 3.0f, 3.05f, CollectibleKind.LADDOO))
             collectibles.add(CollectibleSpawn(lengthX - 5.3f, 3.05f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(arenaStart + 7.5f, 0.90f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(lengthX - 10.5f, 0.90f, CollectibleKind.LADDOO))
             collectibles.addAll(coinArc(arenaStart + 5.6f, 2.85f, 1.25f, 5, 1.15f))
             enemies.add(
                 EnemySpawn(
@@ -658,7 +663,7 @@ object PatliputraStageCatalog {
 
         val zombieCount = enemies.count { !it.isBoss }
         val subtitle = if (isBoss) {
-            "FINAL BOSS • Defeat Kirmada (Soul) (200 HP)!"
+            "FINAL BOSS • Defeat Kirmada (Soul) (500 HP)!"
         } else {
             "${lengthX.toInt()}m Run • Defeat $zombieCount Zombies"
         }
@@ -738,8 +743,8 @@ object AliensStageCatalog {
 
     private fun buildProgressiveLevel(lvl: Int): AdventureLevelDef {
         val isBoss = (lvl == 20)
-        // Progressive length: Lvl 1 = 54m -> Lvl 20 = 177.5m
-        val lengthX = 54f + (lvl - 1) * 6.5f
+        // Expanded Aliens route: Lvl 1 = 102m -> Lvl 20 = 273m
+        val lengthX = 102f + (lvl - 1) * 9.0f
         val arena = when {
             isBoss -> ArenaId.CRIMSON
             lvl <= 6 -> if (lvl % 2 == 1) ArenaId.CLIFF else ArenaId.BAMBOO
@@ -757,9 +762,9 @@ object AliensStageCatalog {
         val chunkCount = ((routeEnd - 6.0f) / 7.5f).toInt().coerceAtLeast(4)
         val chunkSpan = (routeEnd - 6.0f) / chunkCount
 
-        val maxPits = (2 + (lvl - 1) / 3).coerceAtMost(9)
-        val maxSpikes = (2 + (lvl - 1) / 2).coerceAtMost(11)
-        val targetEnemies = if (isBoss) 10 else (3 + ((lvl - 1) * 12) / 18).coerceIn(3, 15)
+        val maxPits = (2 + (lvl - 1) / 2).coerceAtMost(14)
+        val maxSpikes = (2 + (lvl - 1) / 2).coerceAtMost(16)
+        val targetEnemies = if (isBoss) 16 else (6 + (lvl - 1)).coerceIn(6, 26)
         val pitWidth = (2.25f + (lvl - 1) * 0.05f).coerceAtMost(3.2f)
         val spikeWidth = (0.92f + (lvl - 1) * 0.012f).coerceAtMost(1.18f)
 
@@ -836,6 +841,8 @@ object AliensStageCatalog {
             platforms.add(PlatformDef(x = lengthX - 6.8f, y = 2.25f, width = 3.0f))
             collectibles.add(CollectibleSpawn(arenaStart + 3.0f, 3.05f, CollectibleKind.LADDOO))
             collectibles.add(CollectibleSpawn(lengthX - 5.3f, 3.05f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(arenaStart + 7.5f, 0.90f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(lengthX - 10.5f, 0.90f, CollectibleKind.LADDOO))
             collectibles.addAll(coinArc(arenaStart + 5.6f, 2.85f, 1.25f, 5, 1.15f))
             enemies.add(
                 EnemySpawn(
@@ -851,7 +858,7 @@ object AliensStageCatalog {
 
         val alienCount = enemies.count { !it.isBoss }
         val subtitle = if (isBoss) {
-            "FINAL BOSS • Defeat Kyto (200 HP)!"
+            "FINAL BOSS • Defeat Kyto (500 HP)!"
         } else {
             "${lengthX.toInt()}m Run • Defeat $alienCount Aliens"
         }
@@ -931,8 +938,8 @@ object PetraStageCatalog {
 
     private fun buildProgressiveLevel(lvl: Int): AdventureLevelDef {
         val isBoss = (lvl == 20)
-        // Even longer & harder than Stage 3: Lvl 1 = 58m -> Lvl 20 = 191m!
-        val lengthX = 58f + (lvl - 1) * 7.0f
+        // Expanded Petra route: Lvl 1 = 108m -> Lvl 20 = 288.5m!
+        val lengthX = 108f + (lvl - 1) * 9.5f
         val arena = when {
             isBoss -> ArenaId.CRIMSON
             lvl <= 6 -> if (lvl % 2 == 1) ArenaId.CLIFF else ArenaId.CRIMSON
@@ -950,9 +957,9 @@ object PetraStageCatalog {
         val chunkCount = ((routeEnd - 6.0f) / 7.4f).toInt().coerceAtLeast(4)
         val chunkSpan = (routeEnd - 6.0f) / chunkCount
 
-        val maxPits = (2 + (lvl - 1) / 3).coerceAtMost(10)
-        val maxSpikes = (2 + (lvl - 1) / 2).coerceAtMost(12)
-        val targetEnemies = if (isBoss) 11 else (3 + ((lvl - 1) * 13) / 18).coerceIn(3, 16)
+        val maxPits = (2 + (lvl - 1) / 2).coerceAtMost(14)
+        val maxSpikes = (2 + (lvl - 1) / 2).coerceAtMost(16)
+        val targetEnemies = if (isBoss) 16 else (7 + (lvl - 1)).coerceIn(7, 26)
         val pitWidth = (2.30f + (lvl - 1) * 0.05f).coerceAtMost(3.25f)
         val spikeWidth = (0.95f + (lvl - 1) * 0.012f).coerceAtMost(1.22f)
 
@@ -1029,6 +1036,8 @@ object PetraStageCatalog {
             platforms.add(PlatformDef(x = lengthX - 6.8f, y = 2.25f, width = 3.0f))
             collectibles.add(CollectibleSpawn(arenaStart + 3.0f, 3.05f, CollectibleKind.LADDOO))
             collectibles.add(CollectibleSpawn(lengthX - 5.3f, 3.05f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(arenaStart + 7.5f, 0.90f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(lengthX - 10.5f, 0.90f, CollectibleKind.LADDOO))
             collectibles.addAll(coinArc(arenaStart + 5.6f, 2.85f, 1.25f, 5, 1.15f))
             enemies.add(
                 EnemySpawn(
@@ -1045,7 +1054,7 @@ object PetraStageCatalog {
         val soldierCount = enemies.count { !it.isBoss && it.enemyKind == EnemyKind.PETRA_SOLDIER }
         val bazirCount = enemies.count { !it.isBoss && it.enemyKind == EnemyKind.BAZIR }
         val subtitle = if (isBoss) {
-            "FINAL BOSS • Defeat Kala Hath (200 HP)!"
+            "FINAL BOSS • Defeat Kala Hath (500 HP)!"
         } else if (bazirCount > 0) {
             "${lengthX.toInt()}m Run • $soldierCount Soldiers & $bazirCount Bazir"
         } else {
@@ -1114,7 +1123,7 @@ object MayanagariStageCatalog {
 
     private fun buildProgressiveLevel(lvl: Int): AdventureLevelDef {
         val isBoss = (lvl == 20)
-        val lengthX = 60f + (lvl - 1) * 7.2f
+        val lengthX = 114f + (lvl - 1) * 10.0f
         val arena = when {
             isBoss -> ArenaId.CRIMSON
             lvl <= 6 -> if (lvl % 2 == 1) ArenaId.STORM else ArenaId.BAMBOO
@@ -1132,9 +1141,9 @@ object MayanagariStageCatalog {
         val chunkCount = ((routeEnd - 6.0f) / 7.2f).toInt().coerceAtLeast(4)
         val chunkSpan = (routeEnd - 6.0f) / chunkCount
 
-        val maxPits = (2 + (lvl - 1) / 3).coerceAtMost(10)
-        val maxSpikes = (2 + (lvl - 1) / 2).coerceAtMost(12)
-        val targetEnemies = if (isBoss) 12 else (3 + ((lvl - 1) * 14) / 18).coerceIn(3, 16)
+        val maxPits = (2 + (lvl - 1) / 2).coerceAtMost(14)
+        val maxSpikes = (2 + (lvl - 1) / 2).coerceAtMost(16)
+        val targetEnemies = if (isBoss) 17 else (7 + (lvl - 1)).coerceIn(7, 27)
         val pitWidth = (2.35f + (lvl - 1) * 0.05f).coerceAtMost(3.3f)
         val spikeWidth = (0.95f + (lvl - 1) * 0.012f).coerceAtMost(1.22f)
 
@@ -1211,8 +1220,10 @@ object MayanagariStageCatalog {
             platforms.add(PlatformDef(x = lengthX - 6.8f, y = 2.25f, width = 3.0f))
             collectibles.add(CollectibleSpawn(arenaStart + 3.0f, 3.05f, CollectibleKind.LADDOO))
             collectibles.add(CollectibleSpawn(lengthX - 5.3f, 3.05f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(arenaStart + 7.5f, 0.90f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(lengthX - 10.5f, 0.90f, CollectibleKind.LADDOO))
             collectibles.addAll(coinArc(arenaStart + 5.6f, 2.85f, 1.25f, 5, 1.15f))
-            // Dual Bosses: Mayandri (200 HP) AND Kirmada (150 HP)!
+            // Dual Bosses: Mayandri (500 HP) AND Kirmada (500 HP)!
             enemies.add(
                 EnemySpawn(
                     x = lengthX - 8.5f,
@@ -1237,7 +1248,7 @@ object MayanagariStageCatalog {
 
         val enemyCount = enemies.count { !it.isBoss }
         val subtitle = if (isBoss) {
-            "DUAL BOSSES • Mayandri (200 HP) & Kirmada (150 HP)!"
+            "DUAL BOSSES • Mayandri (500 HP) & Kirmada (500 HP)!"
         } else {
             "${lengthX.toInt()}m Run • Defeat $enemyCount Zombies & Daanavs"
         }
@@ -1304,7 +1315,7 @@ object ShaolinStageCatalog {
 
     private fun buildProgressiveLevel(lvl: Int): AdventureLevelDef {
         val isBoss = (lvl == 20)
-        val lengthX = 60f + (lvl - 1) * 7.2f
+        val lengthX = 120f + (lvl - 1) * 10.5f
         val arena = when {
             isBoss -> ArenaId.CRIMSON
             lvl <= 6 -> if (lvl % 2 == 1) ArenaId.BAMBOO else ArenaId.STORM
@@ -1322,9 +1333,9 @@ object ShaolinStageCatalog {
         val chunkCount = ((routeEnd - 6.0f) / 7.2f).toInt().coerceAtLeast(4)
         val chunkSpan = (routeEnd - 6.0f) / chunkCount
 
-        val maxPits = (2 + (lvl - 1) / 3).coerceAtMost(10)
-        val maxSpikes = (2 + (lvl - 1) / 2).coerceAtMost(12)
-        val targetEnemies = if (isBoss) 12 else (3 + ((lvl - 1) * 14) / 18).coerceIn(3, 16)
+        val maxPits = (2 + (lvl - 1) / 2).coerceAtMost(14)
+        val maxSpikes = (2 + (lvl - 1) / 2).coerceAtMost(16)
+        val targetEnemies = if (isBoss) 18 else (8 + (lvl - 1)).coerceIn(8, 28)
         val pitWidth = (2.35f + (lvl - 1) * 0.05f).coerceAtMost(3.3f)
         val spikeWidth = (0.95f + (lvl - 1) * 0.012f).coerceAtMost(1.22f)
 
@@ -1401,6 +1412,8 @@ object ShaolinStageCatalog {
             platforms.add(PlatformDef(x = lengthX - 6.8f, y = 2.25f, width = 3.0f))
             collectibles.add(CollectibleSpawn(arenaStart + 3.0f, 3.05f, CollectibleKind.LADDOO))
             collectibles.add(CollectibleSpawn(lengthX - 5.3f, 3.05f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(arenaStart + 7.5f, 0.90f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(lengthX - 10.5f, 0.90f, CollectibleKind.LADDOO))
             collectibles.addAll(coinArc(arenaStart + 5.6f, 2.85f, 1.25f, 5, 1.15f))
             // Stage 6 Boss: KAIFU (6 ft, 500 HP, 25 HP dmg, Martial Arts Ninja Punch & Kick!)
             enemies.add(
