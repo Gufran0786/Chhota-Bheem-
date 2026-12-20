@@ -50,9 +50,41 @@ class GamePreferences(context: Context) {
         get() = prefs.getInt(KEY_UNLOCKED_STAGE, 0)
         set(value) = prefs.edit().putInt(KEY_UNLOCKED_STAGE, value).apply()
 
+    var selectedStageId: String
+        get() = prefs.getString(KEY_SELECTED_STAGE_ID, "krishna") ?: "krishna"
+        set(value) = prefs.edit().putString(KEY_SELECTED_STAGE_ID, value).apply()
+
     var adventureUnlockedLevel: Int
         get() = prefs.getInt(KEY_ADVENTURE_UNLOCKED, 1).coerceIn(1, 20)
         set(value) = prefs.edit().putInt(KEY_ADVENTURE_UNLOCKED, value.coerceIn(1, 20)).apply()
+
+    var patliputraUnlockedLevel: Int
+        get() = prefs.getInt(KEY_PATLIPUTRA_UNLOCKED, 1).coerceIn(1, 20)
+        set(value) = prefs.edit().putInt(KEY_PATLIPUTRA_UNLOCKED, value.coerceIn(1, 20)).apply()
+
+    var aliensUnlockedLevel: Int
+        get() = prefs.getInt(KEY_ALIENS_UNLOCKED, 1).coerceIn(1, 20)
+        set(value) = prefs.edit().putInt(KEY_ALIENS_UNLOCKED, value.coerceIn(1, 20)).apply()
+
+    var petraUnlockedLevel: Int
+        get() = prefs.getInt(KEY_PETRA_UNLOCKED, 1).coerceIn(1, 20)
+        set(value) = prefs.edit().putInt(KEY_PETRA_UNLOCKED, value.coerceIn(1, 20)).apply()
+
+    fun getUnlockedLevelForStage(stageId: String): Int = when (stageId) {
+        "patliputra" -> patliputraUnlockedLevel
+        "aliens" -> aliensUnlockedLevel
+        "petra" -> petraUnlockedLevel
+        else -> adventureUnlockedLevel
+    }
+
+    fun setUnlockedLevelForStage(stageId: String, level: Int) {
+        when (stageId) {
+            "patliputra" -> patliputraUnlockedLevel = level
+            "aliens" -> aliensUnlockedLevel = level
+            "petra" -> petraUnlockedLevel = level
+            else -> adventureUnlockedLevel = level
+        }
+    }
 
     var totalCoins: Int
         get() = prefs.getInt(KEY_TOTAL_COINS, 0).coerceAtLeast(0)
@@ -92,7 +124,11 @@ class GamePreferences(context: Context) {
         private const val KEY_TOTAL_WINS = "total_wins"
         private const val KEY_BEST_COMBO = "best_combo"
         private const val KEY_UNLOCKED_STAGE = "unlocked_stage"
+        private const val KEY_SELECTED_STAGE_ID = "selected_stage_id"
         private const val KEY_ADVENTURE_UNLOCKED = "adventure_unlocked_level"
+        private const val KEY_PATLIPUTRA_UNLOCKED = "patliputra_unlocked_level"
+        private const val KEY_ALIENS_UNLOCKED = "aliens_unlocked_level"
+        private const val KEY_PETRA_UNLOCKED = "petra_unlocked_level"
         private const val KEY_TOTAL_COINS = "total_coins"
         private const val KEY_BURST_START = "burst_start_owned"
         private const val KEY_SHIELD_START = "shield_start_owned"

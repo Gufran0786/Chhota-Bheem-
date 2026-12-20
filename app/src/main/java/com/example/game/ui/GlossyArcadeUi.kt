@@ -160,14 +160,16 @@ fun OutlinedArcadeText(
     strokeColor: Color = Color(0xFF141824),
     strokeWidth: Float = 8f,
     fontWeight: FontWeight = FontWeight.ExtraBold,
+    maxLines: Int = 1,
+    textAlign: androidx.compose.ui.text.style.TextAlign = androidx.compose.ui.text.style.TextAlign.Start,
     modifier: Modifier = Modifier
 ) {
-    val measurer = rememberTextMeasurer()
-    val style = remember(fontSize, fontWeight) {
+    val style = remember(fontSize, fontWeight, textAlign) {
         TextStyle(
             fontSize = fontSize,
             fontWeight = fontWeight,
-            letterSpacing = 0.5.sp
+            letterSpacing = 0.5.sp,
+            textAlign = textAlign
         )
     }
     Box(modifier = modifier) {
@@ -183,13 +185,13 @@ fun OutlinedArcadeText(
                     cap = StrokeCap.Round
                 )
             ),
-            maxLines = 1
+            maxLines = maxLines
         )
         // Bright foreground fill layer
         Text(
             text = text,
             style = style.copy(color = fillColor),
-            maxLines = 1
+            maxLines = maxLines
         )
     }
 }

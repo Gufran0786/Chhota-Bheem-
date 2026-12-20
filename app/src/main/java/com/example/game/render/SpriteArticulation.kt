@@ -146,6 +146,94 @@ object SpriteRigCatalog {
         hipOffsetX = 0.09f
     )
 
+    val ZOMBIE = SpriteLegRig(
+        hipYFraction = 0.59f,
+        legSplitXFraction = 0.61f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 21f,
+        liftFraction = 0.09f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.085f
+    )
+
+    val KIRMADA_SOUL = SpriteLegRig(
+        hipYFraction = 0.85f,
+        legSplitXFraction = 0.52f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 18f,
+        liftFraction = 0.075f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.13f
+    )
+
+    val ALIEN_STOCKY = SpriteLegRig(
+        hipYFraction = 0.73f,
+        legSplitXFraction = 0.59f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 20f,
+        liftFraction = 0.085f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.11f
+    )
+
+    val ALIEN_SLENDER = SpriteLegRig(
+        hipYFraction = 0.76f,
+        legSplitXFraction = 0.56f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 22f,
+        liftFraction = 0.09f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.10f
+    )
+
+    val KYTO = SpriteLegRig(
+        hipYFraction = 0.76f,
+        legSplitXFraction = 0.52f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 22f,
+        liftFraction = 0.09f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.03f,
+        hipOffsetX = 0.095f
+    )
+
+    val PETRA_SOLDIER = SpriteLegRig(
+        hipYFraction = 0.81f,
+        legSplitXFraction = 0.50f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 18f,
+        liftFraction = 0.075f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.14f
+    )
+
+    val BAZIR = SpriteLegRig(
+        hipYFraction = 0.855f,
+        legSplitXFraction = 0.62f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 17f,
+        liftFraction = 0.07f,
+        upperOverlapY = 0.045f,
+        legOverlapX = 0.03f,
+        hipOffsetX = 0.12f
+    )
+
+    val KALA_HATH = SpriteLegRig(
+        hipYFraction = 0.84f,
+        legSplitXFraction = 0.54f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 18f,
+        liftFraction = 0.075f,
+        upperOverlapY = 0.05f,
+        legOverlapX = 0.035f,
+        hipOffsetX = 0.13f
+    )
+
     val DEFAULT = SpriteLegRig(
         hipYFraction = 0.58f,
         legSplitXFraction = 0.50f,
@@ -166,6 +254,14 @@ object SpriteRigCatalog {
         R.drawable.sprite_raju_stance -> RAJU
         R.drawable.sprite_jaggu_stance -> JAGGU
         R.drawable.sprite_daanav_stance -> DAANAV
+        R.drawable.sprite_zombie_stance -> ZOMBIE
+        R.drawable.sprite_kirmada_soul_stance -> KIRMADA_SOUL
+        R.drawable.sprite_alien_blue, R.drawable.sprite_alien_red -> ALIEN_STOCKY
+        R.drawable.sprite_alien_green -> ALIEN_SLENDER
+        R.drawable.sprite_kyto -> KYTO
+        R.drawable.sprite_petra_soldier_stance -> PETRA_SOLDIER
+        R.drawable.sprite_bazir_stance -> BAZIR
+        R.drawable.sprite_kala_hath_stance -> KALA_HATH
         R.drawable.sprite_kirmada_stance -> KIRMADA
         R.drawable.sprite_rival_stance -> RIVAL
         else -> DEFAULT

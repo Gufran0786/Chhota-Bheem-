@@ -176,7 +176,7 @@ fun ShadowBladeApp(
                 }
                 AdventureScreenState.STAGE_SELECT -> {
                     AdventureStageSelectOverlay(
-                        onSelectKrishnaStage = { advEngine.openLevelSelect() },
+                        onSelectStage = { stageId -> advEngine.selectStage(stageId) },
                         onBackHome = { advEngine.openStageMap() }
                     )
                 }

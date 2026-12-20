@@ -3,7 +3,14 @@ package com.example.game.adventure
 import com.example.game.model.ArenaId
 import com.example.game.model.MoveId
 
+const val STAGE_ID_KRISHNA = "krishna"
 const val STAGE_NAME_KRISHNA = "Chhota Bheem aur Krishna"
+const val STAGE_ID_PATLIPUTRA = "patliputra"
+const val STAGE_NAME_PATLIPUTRA = "Chhota Bheem aur Krishna patliputra city of dead"
+const val STAGE_ID_ALIENS = "aliens"
+const val STAGE_NAME_ALIENS = "Chhota Bheem Vs Aliens"
+const val STAGE_ID_PETRA = "petra"
+const val STAGE_NAME_PETRA = "Chhota Bheem Journey to Petra"
 const val LADDOO_HEAL_HP = 10f
 const val BHEEM_HEIGHT_FEET = 4.0f
 const val BHEEM_BODY_SCALE = 0.74f
@@ -15,11 +22,66 @@ const val DAANAV_BODY_SCALE = 1.11f
 const val DAANAV_STANCE_BODY_FRACTION = 0.803f
 const val DAANAV_MAX_HP = 20f
 const val DAANAV_WEAPON_DMG = 10f
+const val ZOMBIE_HEIGHT_FEET = 5.5f
+const val ZOMBIE_BODY_SCALE = 1.0175f
+const val ZOMBIE_STANCE_BODY_FRACTION = 1.0f
+const val ZOMBIE_MAX_HP = 20f
+const val ZOMBIE_HIT_DMG = 10f
+const val ALIEN_TALL_HEIGHT_FEET = 4.0f
+const val ALIEN_SHORT_HEIGHT_FEET = 3.5f
+const val ALIEN_BODY_SCALE_TALL = 0.74f
+const val ALIEN_BODY_SCALE_SHORT = 0.6475f
+const val ALIEN_STANCE_BODY_FRACTION = 1.0f
+const val ALIEN_MAX_HP = 25f
+const val ALIEN_GUN_DMG = 12f
+const val KYTO_HEIGHT_FEET = 5.0f
+const val KYTO_BODY_SCALE = 0.925f
+const val KYTO_STANCE_BODY_FRACTION = 1.0f
+const val KYTO_MAX_HP = 200f
+const val KYTO_GUN_DMG = 15f
+const val PETRA_SOLDIER_HEIGHT_FEET = 5.0f
+const val PETRA_SOLDIER_BODY_SCALE = 0.925f
+const val PETRA_SOLDIER_STANCE_BODY_FRACTION = 1.0f
+const val PETRA_SOLDIER_MAX_HP = 20f
+const val PETRA_SOLDIER_SWORD_DMG = 10f
+const val BAZIR_HEIGHT_FEET = 6.0f
+const val BAZIR_BODY_SCALE = 1.11f
+const val BAZIR_STANCE_BODY_FRACTION = 1.0f
+const val BAZIR_MAX_HP = 30f
+const val BAZIR_HIT_DMG = 12f
+const val KALA_HATH_HEIGHT_FEET = 6.0f
+const val KALA_HATH_BODY_SCALE = 1.11f
+const val KALA_HATH_STANCE_BODY_FRACTION = 1.0f
+const val KALA_HATH_MAX_HP = 200f
+const val KALA_HATH_HIT_DMG = 16f
+const val KIRMADA_SOUL_HEIGHT_FEET = 6.5f
+const val KIRMADA_SOUL_BODY_SCALE = 1.2025f
+const val KIRMADA_SOUL_STANCE_BODY_FRACTION = 1.0f
+const val KIRMADA_SOUL_MAX_HP = 200f
+const val KIRMADA_SOUL_HIT_DMG = 20f
+const val KIRMADA_SOUL_TRANSFORM_HP = 100f
 const val KIRMADA_HEIGHT_FEET = 9.0f
 const val KIRMADA_BODY_SCALE = 1.665f
 const val KIRMADA_STANCE_BODY_FRACTION = 0.834f
 const val KIRMADA_MAX_HP = 150f
 const val KIRMADA_WEAPON_DMG = 15f
+
+enum class EnemyKind {
+    DAANAV,
+    ZOMBIE,
+    ALIEN_BLUE,
+    ALIEN_RED,
+    ALIEN_GREEN,
+    KYTO,
+    PETRA_SOLDIER,
+    BAZIR,
+    KALA_HATH,
+    KIRMADA_SOUL,
+    KIRMADA
+}
+
+fun EnemyKind.isAlien(): Boolean =
+    this == EnemyKind.ALIEN_BLUE || this == EnemyKind.ALIEN_RED || this == EnemyKind.ALIEN_GREEN
 
 data class LaserBeamEffect(
     val originX: Float,
@@ -29,6 +91,28 @@ data class LaserBeamEffect(
     var life: Float,
     val maxLife: Float,
     val facing: Float
+)
+
+data class PurpleOrbProjectile(
+    var x: Float,
+    var y: Float,
+    var vx: Float,
+    var vy: Float,
+    var life: Float,
+    val maxLife: Float,
+    val damage: Float,
+    val facing: Float
+)
+
+data class AlienBulletProjectile(
+    var x: Float,
+    var y: Float,
+    var vx: Float,
+    var vy: Float,
+    var life: Float,
+    val maxLife: Float,
+    val damage: Float,
+    val colorHex: Long
 )
 
 enum class AdventureScreenState {
@@ -70,7 +154,9 @@ data class EnemySpawn(
     val patrolRange: Float = 3.2f,
     val isBoss: Boolean = false,
     val name: String = "DAANAV",
-    val hp: Float = DAANAV_MAX_HP
+    val hp: Float = DAANAV_MAX_HP,
+    val enemyKind: EnemyKind = if (isBoss) EnemyKind.KIRMADA else EnemyKind.DAANAV,
+    val bodyScaleOverride: Float? = null
 )
 
 data class CollectibleSpawn(
@@ -100,12 +186,15 @@ data class AdventureEnemy(
     val patrolMinX: Float,
     val patrolMaxX: Float,
     val isBoss: Boolean = false,
-    val name: String = "DAANAV",
-    val bodyScale: Float = if (isBoss) 1.32f else DAANAV_BODY_SCALE,
-    val stanceBodyFraction: Float = DAANAV_STANCE_BODY_FRACTION,
+    var name: String = "DAANAV",
+    var enemyKind: EnemyKind = if (isBoss) EnemyKind.KIRMADA else EnemyKind.DAANAV,
+    var bodyScale: Float = if (isBoss) KIRMADA_BODY_SCALE else DAANAV_BODY_SCALE,
+    var stanceBodyFraction: Float = DAANAV_STANCE_BODY_FRACTION,
     var hp: Float = DAANAV_MAX_HP,
     val maxHp: Float = DAANAV_MAX_HP,
-    val weaponDamage: Float = DAANAV_WEAPON_DMG,
+    var weaponDamage: Float = DAANAV_WEAPON_DMG,
+    var transformedToKirmada: Boolean = false,
+    var transformAnimTimer: Float = 0f,
     var trailHp: Float = DAANAV_MAX_HP,
     var move: MoveId = MoveId.IDLE,
     var moveTime: Float = 0f,
@@ -145,7 +234,9 @@ data class AdventureLevelDef(
 
 data class AdventureHudSnapshot(
     val screen: AdventureScreenState = AdventureScreenState.STAGE_MAP,
+    val stageId: String = STAGE_ID_KRISHNA,
     val stageName: String = STAGE_NAME_KRISHNA,
+    val stagePosterRes: Int = com.example.R.drawable.img_stages_exact,
     val selectedHeroId: String = "bheem",
     val heroName: String = "BHEEM",
     val heroPortraitRes: Int = com.example.R.drawable.sprite_bheem_stance,
@@ -357,4 +448,637 @@ object KrishnaStageCatalog {
 
     fun level(number: Int): AdventureLevelDef =
         levels.firstOrNull { it.levelNumber == number } ?: levels.first()
+}
+
+/**
+ * Stage 2: "Chhota Bheem aur Krishna patliputra city of dead" (20 Progressive Levels)
+ * Longer haunted Pataliputra ruins route (50m -> 164m), stormy/crimson arenas,
+ * denser pit ravines, spikes, Daanav squads, and Level 20 Boss KIRMADA (150 HP)!
+ */
+object PatliputraStageCatalog {
+
+    private fun coinArc(startX: Float, baseY: Float, peakExtraY: Float, count: Int, spacing: Float): List<CollectibleSpawn> {
+        if (count <= 1) return listOf(CollectibleSpawn(startX, baseY, CollectibleKind.COIN))
+        return List(count) { i ->
+            val t = i.toFloat() / (count - 1).toFloat()
+            val arc = 4f * t * (1f - t)
+            CollectibleSpawn(
+                x = startX + i * spacing,
+                y = baseY + peakExtraY * arc,
+                kind = CollectibleKind.COIN
+            )
+        }
+    }
+
+    private fun coinLine(startX: Float, y: Float, count: Int, spacing: Float = 1.05f): List<CollectibleSpawn> =
+        List(count) { i -> CollectibleSpawn(startX + i * spacing, y, CollectibleKind.COIN) }
+
+    private val levelTitles = listOf(
+        "HAUNTED OUTSKIRTS", "ASHOKA ROAD", "CURSED RUINS", "BONE ARCHWAY", "SHADOW BAZAAR",
+        "CRYPT GATES", "SULPHUR RIDGE", "ANCIENT MOAT", "PHANTOM BRIDGE", "OBSIDIAN WATCH",
+        "CATACOMB STEPS", "GARGOYLE PASS", "FORBIDDEN TEMPLE", "CRIMSON CITADEL", "TOMB OF KINGS",
+        "GHOSTLY RAMPART", "ETERNAL ECLIPSE", "DEAD CITY WALL", "THRONE OF DOOM", "PATALIPUTRA CITADEL"
+    )
+
+    private fun buildProgressiveLevel(lvl: Int): AdventureLevelDef {
+        val isBoss = (lvl == 20)
+        // Longer and tougher than Stage 1: Lvl 1 = 50m -> Lvl 20 = 164m!
+        val lengthX = 50f + (lvl - 1) * 6.0f
+        val arena = when {
+            isBoss -> ArenaId.CRIMSON
+            lvl <= 6 -> if (lvl % 2 == 1) ArenaId.BAMBOO else ArenaId.STORM
+            lvl <= 13 -> if (lvl % 2 == 1) ArenaId.STORM else ArenaId.CRIMSON
+            else -> if (lvl % 2 == 1) ArenaId.CRIMSON else ArenaId.STORM
+        }
+
+        val platforms = ArrayList<PlatformDef>()
+        val pits = ArrayList<PitGap>()
+        val spikes = ArrayList<SpikeTrap>()
+        val enemies = ArrayList<EnemySpawn>()
+        val collectibles = ArrayList<CollectibleSpawn>()
+
+        val routeEnd = if (isBoss) lengthX - 22f else lengthX - 6.0f
+        val chunkCount = ((routeEnd - 6.0f) / 7.5f).toInt().coerceAtLeast(4)
+        val chunkSpan = (routeEnd - 6.0f) / chunkCount
+
+        val maxPits = (2 + (lvl - 1) / 3).coerceAtMost(9)
+        val maxSpikes = (2 + (lvl - 1) / 2).coerceAtMost(11)
+        val targetEnemies = if (isBoss) 10 else (3 + ((lvl - 1) * 12) / 18).coerceIn(3, 15)
+        val pitWidth = (2.25f + (lvl - 1) * 0.048f).coerceAtMost(3.15f)
+        val spikeWidth = (0.92f + (lvl - 1) * 0.012f).coerceAtMost(1.16f)
+
+        var pitsPlaced = 0
+        var spikesPlaced = 0
+        var enemiesPlaced = 0
+
+        for (i in 0 until chunkCount) {
+            val baseX = 6.0f + i * chunkSpan
+            val midX = baseX + chunkSpan * 0.5f
+
+            val mod = (i + lvl + 1) % 4
+            when {
+                mod == 1 && pitsPlaced < maxPits && i > 0 && i < chunkCount - 1 -> {
+                    val pStart = midX - pitWidth * 0.5f
+                    val pEnd = pStart + pitWidth
+                    pits.add(PitGap(pStart, pEnd))
+                    pitsPlaced++
+                    collectibles.addAll(coinArc(pStart - 0.5f, 1.38f, 1.9f, 5, (pitWidth + 1.0f) / 4f))
+                    if (lvl >= 6 && pitsPlaced % 2 == 0) {
+                        platforms.add(PlatformDef(x = pStart - 0.2f, y = 2.08f, width = 2.5f))
+                    }
+                }
+                mod == 2 && spikesPlaced < maxSpikes && i > 0 -> {
+                    spikes.add(SpikeTrap(x = midX - spikeWidth * 0.5f, width = spikeWidth))
+                    spikesPlaced++
+                    if (i % 2 == 0) {
+                        platforms.add(PlatformDef(x = baseX + 0.8f, y = 1.90f, width = 3.1f))
+                        collectibles.add(CollectibleSpawn(baseX + 2.35f, 2.60f, CollectibleKind.LADDOO))
+                    }
+                    if (enemiesPlaced < targetEnemies) {
+                        enemies.add(
+                            EnemySpawn(
+                                x = (midX + 2.3f).coerceAtMost(routeEnd - 1.5f),
+                                patrolRange = 2.1f,
+                                name = "ZOMBIE",
+                                hp = ZOMBIE_MAX_HP,
+                                enemyKind = EnemyKind.ZOMBIE
+                            )
+                        )
+                        enemiesPlaced++
+                    }
+                }
+                else -> {
+                    val platY = 1.72f + ((i + lvl) % 3) * 0.26f
+                    val platW = (3.3f - (lvl / 12f) * 0.5f).coerceAtLeast(2.6f)
+                    platforms.add(PlatformDef(x = baseX + 0.9f, y = platY, width = platW))
+                    if (i % 2 == 0) {
+                        collectibles.addAll(coinLine(baseX + 1.15f, platY + 0.72f, 4, 0.82f))
+                    } else {
+                        collectibles.add(CollectibleSpawn(baseX + 0.9f + platW * 0.5f, platY + 0.78f, CollectibleKind.LADDOO))
+                    }
+                    if (enemiesPlaced < targetEnemies) {
+                        val patrol = (2.0f + (lvl * 0.06f)).coerceAtMost(3.0f)
+                        enemies.add(
+                            EnemySpawn(
+                                x = midX + 0.8f,
+                                patrolRange = patrol,
+                                name = "ZOMBIE",
+                                hp = ZOMBIE_MAX_HP,
+                                enemyKind = EnemyKind.ZOMBIE
+                            )
+                        )
+                        enemiesPlaced++
+                    }
+                }
+            }
+        }
+
+        var fillIdx = 0
+        while (enemiesPlaced < targetEnemies && fillIdx < chunkCount) {
+            val candX = 9.0f + fillIdx * (chunkSpan * 0.90f)
+            val safeFromPit = pits.none { candX in (it.startX - 1.2f)..(it.endX + 1.2f) }
+            val safeFromOther = enemies.none { kotlin.math.abs(candX - it.x) < 2.5f }
+            if (candX < routeEnd - 1.5f && safeFromPit && safeFromOther) {
+                enemies.add(
+                    EnemySpawn(
+                        x = candX,
+                        patrolRange = 2.3f,
+                        name = "ZOMBIE",
+                        hp = ZOMBIE_MAX_HP,
+                        enemyKind = EnemyKind.ZOMBIE
+                    )
+                )
+                enemiesPlaced++
+            }
+            fillIdx++
+        }
+
+        if (collectibles.count { it.kind == CollectibleKind.LADDOO } < 2) {
+            collectibles.add(CollectibleSpawn(lengthX * 0.35f, 0.82f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(lengthX * 0.72f, 0.82f, CollectibleKind.LADDOO))
+        }
+
+        if (isBoss) {
+            val arenaStart = lengthX - 19.5f
+            platforms.add(PlatformDef(x = arenaStart + 1.5f, y = 2.25f, width = 3.0f))
+            platforms.add(PlatformDef(x = lengthX - 6.8f, y = 2.25f, width = 3.0f))
+            collectibles.add(CollectibleSpawn(arenaStart + 3.0f, 3.05f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(lengthX - 5.3f, 3.05f, CollectibleKind.LADDOO))
+            collectibles.addAll(coinArc(arenaStart + 5.6f, 2.85f, 1.25f, 5, 1.15f))
+            enemies.add(
+                EnemySpawn(
+                    x = lengthX - 7.5f,
+                    patrolRange = 4.8f,
+                    isBoss = true,
+                    name = "KIRMADA (SOUL)",
+                    hp = KIRMADA_SOUL_MAX_HP,
+                    enemyKind = EnemyKind.KIRMADA_SOUL
+                )
+            )
+        }
+
+        val zombieCount = enemies.count { !it.isBoss }
+        val subtitle = if (isBoss) {
+            "FINAL BOSS • Defeat Kirmada (Soul) (200 HP)!"
+        } else {
+            "${lengthX.toInt()}m Run • Defeat $zombieCount Zombies"
+        }
+
+        return AdventureLevelDef(
+            levelNumber = lvl,
+            title = levelTitles.getOrElse(lvl - 1) { "STAGE $lvl" },
+            subtitle = subtitle,
+            arena = arena,
+            lengthX = lengthX,
+            isBossLevel = isBoss,
+            bossTitle = if (isBoss) "KIRMADA (SOUL) — PATALIPUTRA BOSS" else "",
+            platforms = platforms,
+            pits = pits,
+            spikes = spikes,
+            enemySpawns = enemies,
+            collectibles = collectibles
+        )
+    }
+
+    val levels: List<AdventureLevelDef> = (1..20).map { buildProgressiveLevel(it) }
+}
+
+/**
+ * Stage 3: "Chhota Bheem Vs Aliens" (20 Progressive Levels)
+ * Longer sunlit & twilight sci-fi battlefield (54m -> 177.5m) with Blue, Red & Green
+ * gun-wielding Aliens (25 HP, 12 HP Blaster shot, 4.0 ft & 3.5 ft heights),
+ * plus Level 20 Boss Arena Finale ready for the Alien Boss character!
+ */
+object AliensStageCatalog {
+
+    private fun coinArc(startX: Float, baseY: Float, peakExtraY: Float, count: Int, spacing: Float): List<CollectibleSpawn> {
+        if (count <= 1) return listOf(CollectibleSpawn(startX, baseY, CollectibleKind.COIN))
+        return List(count) { i ->
+            val t = i.toFloat() / (count - 1).toFloat()
+            val arc = 4f * t * (1f - t)
+            CollectibleSpawn(
+                x = startX + i * spacing,
+                y = baseY + peakExtraY * arc,
+                kind = CollectibleKind.COIN
+            )
+        }
+    }
+
+    private fun coinLine(startX: Float, y: Float, count: Int, spacing: Float = 1.05f): List<CollectibleSpawn> =
+        List(count) { i -> CollectibleSpawn(startX + i * spacing, y, CollectibleKind.COIN) }
+
+    private val levelTitles = listOf(
+        "CRICKET FIELD", "UFO LANDING", "ORBITAL OUTPOST", "LASER MEADOW", "SAUCER TRAIL",
+        "PLASMA RIDGE", "STARLIGHT BRIDGE", "BLASTER BAZAAR", "NEBULA PASS", "METEOR CANYON",
+        "WARP VALLEY", "ION FORTRESS", "HYPER ARCHWAY", "ALIEN BARRACKS", "COSMIC STEPS",
+        "GALAXY RAMPART", "ECLIPSE CRATER", "STARSHIP DECK", "MOTHERSHIP GATE", "ALIEN MOTHERSHIP"
+    )
+
+    private fun spawnAlien(x: Float, patrolRange: Float, slotIndex: Int): EnemySpawn {
+        val kind = when (slotIndex % 3) {
+            0 -> EnemyKind.ALIEN_BLUE
+            1 -> EnemyKind.ALIEN_RED
+            else -> EnemyKind.ALIEN_GREEN
+        }
+        val name = when (kind) {
+            EnemyKind.ALIEN_BLUE -> "BLUE ALIEN"
+            EnemyKind.ALIEN_RED -> "RED ALIEN"
+            else -> "GREEN ALIEN"
+        }
+        // Mix 4.0 ft and 3.5 ft heights cleanly across the Alien squads
+        val scale = if (slotIndex % 2 == 0) ALIEN_BODY_SCALE_TALL else ALIEN_BODY_SCALE_SHORT
+        return EnemySpawn(
+            x = x,
+            patrolRange = patrolRange,
+            name = name,
+            hp = ALIEN_MAX_HP,
+            enemyKind = kind,
+            bodyScaleOverride = scale
+        )
+    }
+
+    private fun buildProgressiveLevel(lvl: Int): AdventureLevelDef {
+        val isBoss = (lvl == 20)
+        // Progressive length: Lvl 1 = 54m -> Lvl 20 = 177.5m
+        val lengthX = 54f + (lvl - 1) * 6.5f
+        val arena = when {
+            isBoss -> ArenaId.CRIMSON
+            lvl <= 6 -> if (lvl % 2 == 1) ArenaId.CLIFF else ArenaId.BAMBOO
+            lvl <= 13 -> if (lvl % 2 == 1) ArenaId.STORM else ArenaId.CLIFF
+            else -> if (lvl % 2 == 1) ArenaId.CRIMSON else ArenaId.STORM
+        }
+
+        val platforms = ArrayList<PlatformDef>()
+        val pits = ArrayList<PitGap>()
+        val spikes = ArrayList<SpikeTrap>()
+        val enemies = ArrayList<EnemySpawn>()
+        val collectibles = ArrayList<CollectibleSpawn>()
+
+        val routeEnd = if (isBoss) lengthX - 22f else lengthX - 6.0f
+        val chunkCount = ((routeEnd - 6.0f) / 7.5f).toInt().coerceAtLeast(4)
+        val chunkSpan = (routeEnd - 6.0f) / chunkCount
+
+        val maxPits = (2 + (lvl - 1) / 3).coerceAtMost(9)
+        val maxSpikes = (2 + (lvl - 1) / 2).coerceAtMost(11)
+        val targetEnemies = if (isBoss) 10 else (3 + ((lvl - 1) * 12) / 18).coerceIn(3, 15)
+        val pitWidth = (2.25f + (lvl - 1) * 0.05f).coerceAtMost(3.2f)
+        val spikeWidth = (0.92f + (lvl - 1) * 0.012f).coerceAtMost(1.18f)
+
+        var pitsPlaced = 0
+        var spikesPlaced = 0
+        var enemiesPlaced = 0
+
+        for (i in 0 until chunkCount) {
+            val baseX = 6.0f + i * chunkSpan
+            val midX = baseX + chunkSpan * 0.5f
+
+            val mod = (i + lvl + 2) % 4
+            when {
+                mod == 1 && pitsPlaced < maxPits && i > 0 && i < chunkCount - 1 -> {
+                    val pStart = midX - pitWidth * 0.5f
+                    val pEnd = pStart + pitWidth
+                    pits.add(PitGap(pStart, pEnd))
+                    pitsPlaced++
+                    collectibles.addAll(coinArc(pStart - 0.5f, 1.38f, 1.9f, 5, (pitWidth + 1.0f) / 4f))
+                    if (lvl >= 6 && pitsPlaced % 2 == 0) {
+                        platforms.add(PlatformDef(x = pStart - 0.2f, y = 2.08f, width = 2.5f))
+                    }
+                }
+                mod == 2 && spikesPlaced < maxSpikes && i > 0 -> {
+                    spikes.add(SpikeTrap(x = midX - spikeWidth * 0.5f, width = spikeWidth))
+                    spikesPlaced++
+                    if (i % 2 == 0) {
+                        platforms.add(PlatformDef(x = baseX + 0.8f, y = 1.90f, width = 3.1f))
+                        collectibles.add(CollectibleSpawn(baseX + 2.35f, 2.60f, CollectibleKind.LADDOO))
+                    }
+                    if (enemiesPlaced < targetEnemies) {
+                        enemies.add(spawnAlien((midX + 2.3f).coerceAtMost(routeEnd - 1.5f), 2.2f, enemiesPlaced + lvl))
+                        enemiesPlaced++
+                    }
+                }
+                else -> {
+                    val platY = 1.72f + ((i + lvl) % 3) * 0.26f
+                    val platW = (3.3f - (lvl / 12f) * 0.5f).coerceAtLeast(2.6f)
+                    platforms.add(PlatformDef(x = baseX + 0.9f, y = platY, width = platW))
+                    if (i % 2 == 0) {
+                        collectibles.addAll(coinLine(baseX + 1.15f, platY + 0.72f, 4, 0.82f))
+                    } else {
+                        collectibles.add(CollectibleSpawn(baseX + 0.9f + platW * 0.5f, platY + 0.78f, CollectibleKind.LADDOO))
+                    }
+                    if (enemiesPlaced < targetEnemies) {
+                        val patrol = (2.1f + (lvl * 0.06f)).coerceAtMost(3.2f)
+                        enemies.add(spawnAlien(midX + 0.8f, patrol, enemiesPlaced + lvl))
+                        enemiesPlaced++
+                    }
+                }
+            }
+        }
+
+        var fillIdx = 0
+        while (enemiesPlaced < targetEnemies && fillIdx < chunkCount) {
+            val candX = 9.0f + fillIdx * (chunkSpan * 0.90f)
+            val safeFromPit = pits.none { candX in (it.startX - 1.2f)..(it.endX + 1.2f) }
+            val safeFromOther = enemies.none { kotlin.math.abs(candX - it.x) < 2.5f }
+            if (candX < routeEnd - 1.5f && safeFromPit && safeFromOther) {
+                enemies.add(spawnAlien(candX, 2.4f, enemiesPlaced + lvl))
+                enemiesPlaced++
+            }
+            fillIdx++
+        }
+
+        if (collectibles.count { it.kind == CollectibleKind.LADDOO } < 2) {
+            collectibles.add(CollectibleSpawn(lengthX * 0.35f, 0.82f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(lengthX * 0.72f, 0.82f, CollectibleKind.LADDOO))
+        }
+
+        if (isBoss) {
+            val arenaStart = lengthX - 19.5f
+            platforms.add(PlatformDef(x = arenaStart + 1.5f, y = 2.25f, width = 3.0f))
+            platforms.add(PlatformDef(x = lengthX - 6.8f, y = 2.25f, width = 3.0f))
+            collectibles.add(CollectibleSpawn(arenaStart + 3.0f, 3.05f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(lengthX - 5.3f, 3.05f, CollectibleKind.LADDOO))
+            collectibles.addAll(coinArc(arenaStart + 5.6f, 2.85f, 1.25f, 5, 1.15f))
+            enemies.add(
+                EnemySpawn(
+                    x = lengthX - 7.5f,
+                    patrolRange = 4.8f,
+                    isBoss = true,
+                    name = "KYTO",
+                    hp = KYTO_MAX_HP,
+                    enemyKind = EnemyKind.KYTO
+                )
+            )
+        }
+
+        val alienCount = enemies.count { !it.isBoss }
+        val subtitle = if (isBoss) {
+            "FINAL BOSS • Defeat Kyto (200 HP)!"
+        } else {
+            "${lengthX.toInt()}m Run • Defeat $alienCount Aliens"
+        }
+
+        return AdventureLevelDef(
+            levelNumber = lvl,
+            title = levelTitles.getOrElse(lvl - 1) { "STAGE $lvl" },
+            subtitle = subtitle,
+            arena = arena,
+            lengthX = lengthX,
+            isBossLevel = isBoss,
+            bossTitle = if (isBoss) "KYTO — ALIEN COMMANDER" else "",
+            platforms = platforms,
+            pits = pits,
+            spikes = spikes,
+            enemySpawns = enemies,
+            collectibles = collectibles
+        )
+    }
+
+    val levels: List<AdventureLevelDef> = (1..20).map { buildProgressiveLevel(it) }
+}
+
+/**
+ * Stage 4: "Chhota Bheem Journey to Petra" (20 Progressive Levels)
+ * Desert canyon & ancient Petra ruins route (58m -> 191m), tougher pit ravines,
+ * spikes, sword-wielding Petra's Soldier squads (20 HP, 10 HP Sword dmg),
+ * plus Level 20 Boss Arena ready for Petra's Boss character!
+ */
+object PetraStageCatalog {
+
+    private fun coinArc(startX: Float, baseY: Float, peakExtraY: Float, count: Int, spacing: Float): List<CollectibleSpawn> {
+        if (count <= 1) return listOf(CollectibleSpawn(startX, baseY, CollectibleKind.COIN))
+        return List(count) { i ->
+            val t = i.toFloat() / (count - 1).toFloat()
+            val arc = 4f * t * (1f - t)
+            CollectibleSpawn(
+                x = startX + i * spacing,
+                y = baseY + peakExtraY * arc,
+                kind = CollectibleKind.COIN
+            )
+        }
+    }
+
+    private fun coinLine(startX: Float, y: Float, count: Int, spacing: Float = 1.05f): List<CollectibleSpawn> =
+        List(count) { i -> CollectibleSpawn(startX + i * spacing, y, CollectibleKind.COIN) }
+
+    private val levelTitles = listOf(
+        "SUNBAKED DUNES", "SIQ CANYON", "CARAVAN TRAIL", "SANDSTONE ARCH", "OASIS WATCH",
+        "MIRAGE PASS", "RED ROCK RIDGE", "ANCIENT TREASURY", "DESERT BAZAAR", "SCORPION GORGE",
+        "SOLDIER OUTPOST", "PILLAR TERRACE", "SUNKEN TEMPLE", "CRIMSON RAVINE", "TOMB STAIRWAY",
+        "WARRIOR CITADEL", "ECLIPSE CANYON", "ROYAL SANCTUM", "GUARDIAN HALL", "PETRA'S THRONE"
+    )
+
+    private fun spawnPetraSoldier(x: Float, patrolRange: Float): EnemySpawn = EnemySpawn(
+        x = x,
+        patrolRange = patrolRange,
+        name = "PETRA'S SOLDIER",
+        hp = PETRA_SOLDIER_MAX_HP,
+        enemyKind = EnemyKind.PETRA_SOLDIER
+    )
+
+    private fun spawnBazir(x: Float, patrolRange: Float): EnemySpawn = EnemySpawn(
+        x = x,
+        patrolRange = patrolRange,
+        name = "BAZIR (PETRA)",
+        hp = BAZIR_MAX_HP,
+        enemyKind = EnemyKind.BAZIR
+    )
+
+    private fun spawnPetraEnemy(x: Float, patrolRange: Float, slotIndex: Int, lvl: Int): EnemySpawn =
+        if ((slotIndex % 3 == 1) || (lvl >= 12 && slotIndex % 2 == 1)) {
+            spawnBazir(x, patrolRange)
+        } else {
+            spawnPetraSoldier(x, patrolRange)
+        }
+
+    private fun buildProgressiveLevel(lvl: Int): AdventureLevelDef {
+        val isBoss = (lvl == 20)
+        // Even longer & harder than Stage 3: Lvl 1 = 58m -> Lvl 20 = 191m!
+        val lengthX = 58f + (lvl - 1) * 7.0f
+        val arena = when {
+            isBoss -> ArenaId.CRIMSON
+            lvl <= 6 -> if (lvl % 2 == 1) ArenaId.CLIFF else ArenaId.CRIMSON
+            lvl <= 13 -> if (lvl % 2 == 1) ArenaId.CRIMSON else ArenaId.STORM
+            else -> if (lvl % 2 == 1) ArenaId.STORM else ArenaId.CRIMSON
+        }
+
+        val platforms = ArrayList<PlatformDef>()
+        val pits = ArrayList<PitGap>()
+        val spikes = ArrayList<SpikeTrap>()
+        val enemies = ArrayList<EnemySpawn>()
+        val collectibles = ArrayList<CollectibleSpawn>()
+
+        val routeEnd = if (isBoss) lengthX - 22f else lengthX - 6.0f
+        val chunkCount = ((routeEnd - 6.0f) / 7.4f).toInt().coerceAtLeast(4)
+        val chunkSpan = (routeEnd - 6.0f) / chunkCount
+
+        val maxPits = (2 + (lvl - 1) / 3).coerceAtMost(10)
+        val maxSpikes = (2 + (lvl - 1) / 2).coerceAtMost(12)
+        val targetEnemies = if (isBoss) 11 else (3 + ((lvl - 1) * 13) / 18).coerceIn(3, 16)
+        val pitWidth = (2.30f + (lvl - 1) * 0.05f).coerceAtMost(3.25f)
+        val spikeWidth = (0.95f + (lvl - 1) * 0.012f).coerceAtMost(1.22f)
+
+        var pitsPlaced = 0
+        var spikesPlaced = 0
+        var enemiesPlaced = 0
+
+        for (i in 0 until chunkCount) {
+            val baseX = 6.0f + i * chunkSpan
+            val midX = baseX + chunkSpan * 0.5f
+
+            val mod = (i + lvl + 3) % 4
+            when {
+                mod == 1 && pitsPlaced < maxPits && i > 0 && i < chunkCount - 1 -> {
+                    val pStart = midX - pitWidth * 0.5f
+                    val pEnd = pStart + pitWidth
+                    pits.add(PitGap(pStart, pEnd))
+                    pitsPlaced++
+                    collectibles.addAll(coinArc(pStart - 0.5f, 1.38f, 1.9f, 5, (pitWidth + 1.0f) / 4f))
+                    if (lvl >= 5 && pitsPlaced % 2 == 0) {
+                        platforms.add(PlatformDef(x = pStart - 0.2f, y = 2.08f, width = 2.5f))
+                    }
+                }
+                mod == 2 && spikesPlaced < maxSpikes && i > 0 -> {
+                    spikes.add(SpikeTrap(x = midX - spikeWidth * 0.5f, width = spikeWidth))
+                    spikesPlaced++
+                    if (i % 2 == 0) {
+                        platforms.add(PlatformDef(x = baseX + 0.8f, y = 1.92f, width = 3.1f))
+                        collectibles.add(CollectibleSpawn(baseX + 2.35f, 2.62f, CollectibleKind.LADDOO))
+                    }
+                    if (enemiesPlaced < targetEnemies) {
+                        enemies.add(spawnPetraEnemy((midX + 2.3f).coerceAtMost(routeEnd - 1.5f), 2.3f, enemiesPlaced, lvl))
+                        enemiesPlaced++
+                    }
+                }
+                else -> {
+                    val platY = 1.74f + ((i + lvl) % 3) * 0.26f
+                    val platW = (3.25f - (lvl / 12f) * 0.5f).coerceAtLeast(2.55f)
+                    platforms.add(PlatformDef(x = baseX + 0.9f, y = platY, width = platW))
+                    if (i % 2 == 0) {
+                        collectibles.addAll(coinLine(baseX + 1.15f, platY + 0.72f, 4, 0.82f))
+                    } else {
+                        collectibles.add(CollectibleSpawn(baseX + 0.9f + platW * 0.5f, platY + 0.78f, CollectibleKind.LADDOO))
+                    }
+                    if (enemiesPlaced < targetEnemies) {
+                        val patrol = (2.1f + (lvl * 0.06f)).coerceAtMost(3.2f)
+                        enemies.add(spawnPetraEnemy(midX + 0.8f, patrol, enemiesPlaced, lvl))
+                        enemiesPlaced++
+                    }
+                }
+            }
+        }
+
+        var fillIdx = 0
+        while (enemiesPlaced < targetEnemies && fillIdx < chunkCount) {
+            val candX = 9.0f + fillIdx * (chunkSpan * 0.90f)
+            val safeFromPit = pits.none { candX in (it.startX - 1.2f)..(it.endX + 1.2f) }
+            val safeFromOther = enemies.none { kotlin.math.abs(candX - it.x) < 2.5f }
+            if (candX < routeEnd - 1.5f && safeFromPit && safeFromOther) {
+                enemies.add(spawnPetraEnemy(candX, 2.4f, enemiesPlaced, lvl))
+                enemiesPlaced++
+            }
+            fillIdx++
+        }
+
+        if (collectibles.count { it.kind == CollectibleKind.LADDOO } < 2) {
+            collectibles.add(CollectibleSpawn(lengthX * 0.35f, 0.82f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(lengthX * 0.72f, 0.82f, CollectibleKind.LADDOO))
+        }
+
+        if (isBoss) {
+            val arenaStart = lengthX - 19.5f
+            platforms.add(PlatformDef(x = arenaStart + 1.5f, y = 2.25f, width = 3.0f))
+            platforms.add(PlatformDef(x = lengthX - 6.8f, y = 2.25f, width = 3.0f))
+            collectibles.add(CollectibleSpawn(arenaStart + 3.0f, 3.05f, CollectibleKind.LADDOO))
+            collectibles.add(CollectibleSpawn(lengthX - 5.3f, 3.05f, CollectibleKind.LADDOO))
+            collectibles.addAll(coinArc(arenaStart + 5.6f, 2.85f, 1.25f, 5, 1.15f))
+            enemies.add(
+                EnemySpawn(
+                    x = lengthX - 7.5f,
+                    patrolRange = 4.8f,
+                    isBoss = true,
+                    name = "KALA HATH",
+                    hp = KALA_HATH_MAX_HP,
+                    enemyKind = EnemyKind.KALA_HATH
+                )
+            )
+        }
+
+        val soldierCount = enemies.count { !it.isBoss && it.enemyKind == EnemyKind.PETRA_SOLDIER }
+        val bazirCount = enemies.count { !it.isBoss && it.enemyKind == EnemyKind.BAZIR }
+        val subtitle = if (isBoss) {
+            "FINAL BOSS • Defeat Kala Hath (200 HP)!"
+        } else if (bazirCount > 0) {
+            "${lengthX.toInt()}m Run • $soldierCount Soldiers & $bazirCount Bazir"
+        } else {
+            "${lengthX.toInt()}m Run • Defeat $soldierCount Petra's Soldiers"
+        }
+
+        return AdventureLevelDef(
+            levelNumber = lvl,
+            title = levelTitles.getOrElse(lvl - 1) { "STAGE $lvl" },
+            subtitle = subtitle,
+            arena = arena,
+            lengthX = lengthX,
+            isBossLevel = isBoss,
+            bossTitle = if (isBoss) "PETRA BOSS ARENA" else "",
+            platforms = platforms,
+            pits = pits,
+            spikes = spikes,
+            enemySpawns = enemies,
+            collectibles = collectibles
+        )
+    }
+
+    val levels: List<AdventureLevelDef> = (1..20).map { buildProgressiveLevel(it) }
+}
+
+data class StageDef(
+    val id: String,
+    val number: Int,
+    val name: String,
+    val posterRes: Int,
+    val levels: List<AdventureLevelDef>
+)
+
+object AdventureStages {
+    val all: List<StageDef> = listOf(
+        StageDef(
+            id = STAGE_ID_KRISHNA,
+            number = 1,
+            name = STAGE_NAME_KRISHNA,
+            posterRes = com.example.R.drawable.img_stages_exact,
+            levels = KrishnaStageCatalog.levels
+        ),
+        StageDef(
+            id = STAGE_ID_PATLIPUTRA,
+            number = 2,
+            name = STAGE_NAME_PATLIPUTRA,
+            posterRes = com.example.R.drawable.img_stage_patliputra,
+            levels = PatliputraStageCatalog.levels
+        ),
+        StageDef(
+            id = STAGE_ID_ALIENS,
+            number = 3,
+            name = STAGE_NAME_ALIENS,
+            posterRes = com.example.R.drawable.img_stage_aliens,
+            levels = AliensStageCatalog.levels
+        ),
+        StageDef(
+            id = STAGE_ID_PETRA,
+            number = 4,
+            name = STAGE_NAME_PETRA,
+            posterRes = com.example.R.drawable.img_stage_petra,
+            levels = PetraStageCatalog.levels
+        )
+    )
+
+    fun byId(stageId: String): StageDef =
+        all.firstOrNull { it.id == stageId } ?: all.first()
+
+    fun levelsFor(stageId: String): List<AdventureLevelDef> = byId(stageId).levels
+
+    fun level(stageId: String, number: Int): AdventureLevelDef {
+        val list = levelsFor(stageId)
+        return list.firstOrNull { it.levelNumber == number } ?: list.first()
+    }
 }

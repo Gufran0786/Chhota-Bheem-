@@ -217,18 +217,40 @@ object AdventureRenderer {
             drawCircle(color = Color(p.colorHex).copy(alpha = 0.42f), radius = (p.size * ppm * 0.65f).coerceAtLeast(2f), center = sp)
         }
 
-        // 8. Enemies (6 ft Daanavs & Level 5 First Boss KIRMADA!) — draw KO'd ones underneath living ones
+        // 8. Enemies (6 ft Daanavs, 5.5 ft Zombies, 6.5 ft Kirmada Soul & 9 ft Boss KIRMADA!) — draw KO'd ones underneath living ones
         val daanavStance = sprites[R.drawable.sprite_daanav_stance]
         val daanavAttack = sprites[R.drawable.sprite_daanav_attack]
+        val zombieStance = sprites[R.drawable.sprite_zombie_stance]
+        val zombieAttack = sprites[R.drawable.sprite_zombie_attack]
+        val alienBlue = sprites[R.drawable.sprite_alien_blue]
+        val alienRed = sprites[R.drawable.sprite_alien_red]
+        val alienGreen = sprites[R.drawable.sprite_alien_green]
+        val petraSoldierStance = sprites[R.drawable.sprite_petra_soldier_stance]
+        val petraSoldierAttack = sprites[R.drawable.sprite_petra_soldier_attack]
+        val bazirStance = sprites[R.drawable.sprite_bazir_stance]
+        val bazirAttack = sprites[R.drawable.sprite_bazir_attack]
+        val kalaHathStance = sprites[R.drawable.sprite_kala_hath_stance]
+        val kalaHathAttack = sprites[R.drawable.sprite_kala_hath_attack]
+        val kytoBmp = sprites[R.drawable.sprite_kyto]
+        val kirmadaSoulStance = sprites[R.drawable.sprite_kirmada_soul_stance]
+        val kirmadaSoulAttack = sprites[R.drawable.sprite_kirmada_soul_attack]
         val kirmadaStance = sprites[R.drawable.sprite_kirmada_stance]
         val kirmadaAttack = sprites[R.drawable.sprite_kirmada_attack]
         for (e in engine.enemies.sortedByDescending { it.isKoDown }) {
             if (e.x < minVisX - 4f || e.x > maxVisX + 4f) continue
             val isAtk = e.move.isAttack && !e.isKoDown
-            val bmp = if (e.isBoss) {
-                (if (isAtk) kirmadaAttack else kirmadaStance)
-            } else {
-                (if (isAtk) daanavAttack else daanavStance)
+            val bmp = when (e.enemyKind) {
+                EnemyKind.KYTO -> kytoBmp
+                EnemyKind.KIRMADA_SOUL -> if (isAtk) kirmadaSoulAttack else kirmadaSoulStance
+                EnemyKind.KIRMADA -> if (isAtk) kirmadaAttack else kirmadaStance
+                EnemyKind.PETRA_SOLDIER -> if (isAtk) petraSoldierAttack else petraSoldierStance
+                EnemyKind.BAZIR -> if (isAtk) bazirAttack else bazirStance
+                EnemyKind.KALA_HATH -> if (isAtk) kalaHathAttack else kalaHathStance
+                EnemyKind.ZOMBIE -> if (isAtk) zombieAttack else zombieStance
+                EnemyKind.ALIEN_BLUE -> alienBlue
+                EnemyKind.ALIEN_RED -> alienRed
+                EnemyKind.ALIEN_GREEN -> alienGreen
+                EnemyKind.DAANAV -> if (isAtk) daanavAttack else daanavStance
             } ?: continue
             drawEnemyFighter(e, bmp, engine.worldTime, ::worldToScreen, ppm)
         }
@@ -297,6 +319,77 @@ object AdventureRenderer {
                 path = zigPath,
                 color = Color(0xFFFFFF9D).copy(alpha = ratio * 0.82f),
                 style = Stroke(width = 3.2f)
+            )
+        }
+
+        // 9.6. Kirmada (Soul) flying crackling PURPLE Energy Orbs ("gola")!
+        for (orb in engine.purpleOrbs) {
+            val centerPt = worldToScreen(orb.x, orb.y)
+            val pulse = 0.88f + 0.14f * sin(engine.worldTime * 54f)
+            val orbR = (ppm * 0.34f * pulse).coerceAtLeast(14f)
+            // Outer mystic violet glow
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xBBCE42FF), Color(0x667B1FA2), Color.Transparent),
+                    center = centerPt,
+                    radius = orbR * 2.2f
+                ),
+                radius = orbR * 2.2f,
+                center = centerPt
+            )
+            // Plasma purple-magenta sphere core
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White, Color(0xFFF3B5FF), Color(0xFFAA00FF), Color(0xFF4A0072)),
+                    center = centerPt,
+                    radius = orbR
+                ),
+                radius = orbR,
+                center = centerPt
+            )
+            // Crackling electric lightning ring inside orb
+            drawCircle(
+                color = Color(0xFFFFD8FF).copy(alpha = 0.9f),
+                radius = orbR * 0.84f,
+                center = centerPt,
+                style = Stroke(width = 3.2f)
+            )
+        }
+
+        // 9.7. Alien flying Blaster Gun Laser Bolts!
+        for (bolt in engine.alienBullets) {
+            val headPt = worldToScreen(bolt.x, bolt.y)
+            val tailPt = worldToScreen(bolt.x - bolt.vx * 0.048f, bolt.y - bolt.vy * 0.048f)
+            val boltCol = Color(bolt.colorHex)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White, boltCol.copy(alpha = 0.78f), Color.Transparent),
+                    center = headPt,
+                    radius = (ppm * 0.28f).coerceAtLeast(10f)
+                ),
+                radius = (ppm * 0.28f).coerceAtLeast(10f),
+                center = headPt
+            )
+            drawLine(
+                color = boltCol.copy(alpha = 0.55f),
+                start = tailPt,
+                end = headPt,
+                strokeWidth = 15f,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = boltCol,
+                start = tailPt,
+                end = headPt,
+                strokeWidth = 8f,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = Color.White,
+                start = tailPt,
+                end = headPt,
+                strokeWidth = 3.5f,
+                cap = StrokeCap.Round
             )
         }
 
@@ -979,20 +1072,34 @@ object AdventureRenderer {
             worldTime = t + e.id
         )
 
-        // Golden-yellow skull-axe energy aura for First Boss Kirmada!
+        // Mystic purple aura for Kirmada (Soul) OR golden skull-axe aura for Kirmada (+ transform burst)!
         val pivot = Offset(foot.x + motion.offX, foot.y + motion.offY)
         val drawTopY = (pivot.y - drawH * 0.5f) + ((pivot.y - baseH * 0.15f) - (pivot.y - drawH * 0.5f)) * motion.fallT
         if (e.isBoss && !e.isKoDown) {
             val pulse = 0.85f + 0.15f * sin(t * 7f)
+            val auraColors = when (e.enemyKind) {
+                EnemyKind.KYTO -> listOf(Color(0x6676FF03), Color(0x33FF6D00), Color.Transparent)
+                EnemyKind.KIRMADA_SOUL -> listOf(Color(0x66CE42FF), Color(0x337B1FA2), Color.Transparent)
+                else -> listOf(Color(0x55FFEA00), Color(0x28FF5E00), Color.Transparent)
+            }
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x55FFEA00), Color(0x28FF5E00), Color.Transparent),
+                    colors = auraColors,
                     center = Offset(pivot.x, drawTopY),
                     radius = baseH * 0.72f * pulse
                 ),
                 radius = baseH * 0.72f * pulse,
                 center = Offset(pivot.x, drawTopY)
             )
+            if (e.transformAnimTimer > 0f) {
+                val tr = (e.transformAnimTimer / 0.70f).coerceIn(0f, 1f)
+                drawCircle(
+                    color = Color(0xFFD54FFF).copy(alpha = tr * 0.85f),
+                    radius = baseH * (0.45f + (1f - tr) * 0.65f),
+                    center = Offset(pivot.x, drawTopY),
+                    style = Stroke(width = 8f * tr + 2f)
+                )
+            }
         }
 
         // Kirmada & Daanav sprites naturally face LEFT (-1), so flip horizontally when facing RIGHT (+1)
@@ -1031,9 +1138,21 @@ object AdventureRenderer {
             scale(scaleX = flip * motion.scaleX, scaleY = motion.scaleY, pivot = Offset(0f, drawH * 0.5f))
         }) {
             if (useEnemyLegs) {
+                val enemyRig = when (e.enemyKind) {
+                    EnemyKind.KIRMADA_SOUL -> SpriteRigCatalog.KIRMADA_SOUL
+                    EnemyKind.KIRMADA -> SpriteRigCatalog.KIRMADA
+                    EnemyKind.ZOMBIE -> SpriteRigCatalog.ZOMBIE
+                    EnemyKind.ALIEN_BLUE, EnemyKind.ALIEN_RED -> SpriteRigCatalog.ALIEN_STOCKY
+                    EnemyKind.ALIEN_GREEN -> SpriteRigCatalog.ALIEN_SLENDER
+                    EnemyKind.KYTO -> SpriteRigCatalog.KYTO
+                    EnemyKind.PETRA_SOLDIER -> SpriteRigCatalog.PETRA_SOLDIER
+                    EnemyKind.BAZIR -> SpriteRigCatalog.BAZIR
+                    EnemyKind.KALA_HATH -> SpriteRigCatalog.KALA_HATH
+                    EnemyKind.DAANAV -> SpriteRigCatalog.DAANAV
+                }
                 drawArticulatedLegsSprite(
                     bmp = bmp,
-                    rig = if (e.isBoss) SpriteRigCatalog.KIRMADA else SpriteRigCatalog.DAANAV,
+                    rig = enemyRig,
                     drawW = drawW,
                     drawH = drawH,
                     stridePhase = e.stridePhase + e.id,
@@ -1077,9 +1196,37 @@ object AdventureRenderer {
             drawRoundRect(color = Color(0xFFFFD800), topLeft = Offset(bx, by), size = Size(bw * (e.hp / e.maxHp).coerceIn(0f, 1f), bh), cornerRadius = CornerRadius(3f, 3f))
         }
 
-        // Yellow skull-axe laser charge orb on Kirmada wind-up OR polearm slash arc on Daanav!
+        // Purple orb charge at Kirmada (Soul) hands, yellow laser charge at Kirmada skull-axe, or melee slash arc!
         if (e.move.isAttack && !e.isKoDown) {
-            if (e.isBoss && e.moveTime in 0.04f..0.28f) {
+            if (e.isBoss && e.enemyKind == EnemyKind.KYTO && e.moveTime in 0.08f..0.40f) {
+                val tipX = pivot.x + e.facing * baseH * 0.38f
+                val tipY = pivot.y - baseH * 0.64f
+                val cp = if (e.moveTime < 0.20f) (e.moveTime / 0.20f).coerceIn(0f, 1f) else (1f - (e.moveTime - 0.20f) / 0.20f).coerceIn(0.2f, 1f)
+                for (bOff in listOf(-0.08f, 0f, 0.08f)) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color.White, Color(0xFF76FF03), Color(0x00FF6D00)),
+                            center = Offset(tipX, tipY + baseH * bOff),
+                            radius = baseH * 0.20f * cp
+                        ),
+                        radius = baseH * 0.20f * cp,
+                        center = Offset(tipX, tipY + baseH * bOff)
+                    )
+                }
+            } else if (e.isBoss && e.enemyKind == EnemyKind.KIRMADA_SOUL && e.moveTime in 0.04f..0.28f) {
+                val cp = (e.moveTime / 0.24f).coerceIn(0f, 1f)
+                val tipX = pivot.x + e.facing * baseH * 0.56f
+                val tipY = pivot.y - baseH * 0.54f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.White, Color(0xFFE040FB), Color(0x006A1B9A)),
+                        center = Offset(tipX, tipY),
+                        radius = baseH * (0.14f + 0.24f * cp)
+                    ),
+                    radius = baseH * (0.14f + 0.24f * cp),
+                    center = Offset(tipX, tipY)
+                )
+            } else if (e.isBoss && e.enemyKind == EnemyKind.KIRMADA && e.moveTime in 0.04f..0.28f) {
                 val cp = (e.moveTime / 0.22f).coerceIn(0f, 1f)
                 val tipX = pivot.x + e.facing * baseH * 0.85f
                 val tipY = pivot.y - baseH * 0.777f
@@ -1092,10 +1239,35 @@ object AdventureRenderer {
                     radius = baseH * (0.16f + 0.28f * cp),
                     center = Offset(tipX, tipY)
                 )
-            } else if (!e.isBoss && e.moveTime in 0.18f..0.50f) {
+            } else if (!e.isBoss && e.enemyKind.isAlien() && e.moveTime in 0.08f..0.34f) {
+                val tipX = pivot.x + e.facing * baseH * 0.56f
+                val tipY = pivot.y - baseH * 0.50f
+                val muzzleCol = when (e.enemyKind) {
+                    EnemyKind.ALIEN_BLUE -> Color(0xFF40C4FF)
+                    EnemyKind.ALIEN_RED -> Color(0xFFFF5252)
+                    else -> Color(0xFF69F0AE)
+                }
+                val pulse = (1f - (e.moveTime - 0.08f) / 0.26f).coerceIn(0.2f, 1f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.White, muzzleCol, Color.Transparent),
+                        center = Offset(tipX, tipY),
+                        radius = baseH * 0.26f * pulse
+                    ),
+                    radius = baseH * 0.26f * pulse,
+                    center = Offset(tipX, tipY)
+                )
+            } else if (!e.isBoss && !e.enemyKind.isAlien() && e.moveTime in 0.18f..0.50f) {
                 val alpha = (1f - (e.moveTime - 0.18f) / 0.32f).coerceIn(0.15f, 1f)
+                val arcColor = when (e.enemyKind) {
+                    EnemyKind.ZOMBIE -> Color(0xEE7CFFEA)
+                    EnemyKind.PETRA_SOLDIER -> Color(0xEEE2F1FF)
+                    EnemyKind.BAZIR -> Color(0xEEFFAB40)
+                    EnemyKind.KALA_HATH -> Color(0xFFFF5E42)
+                    else -> Color(0xEEFFF5D1)
+                }
                 drawArc(
-                    color = Color(0xEEFFF5D1).copy(alpha = alpha),
+                    color = arcColor.copy(alpha = alpha),
                     startAngle = if (e.facing > 0f) -65f else 115f,
                     sweepAngle = 125f,
                     useCenter = false,

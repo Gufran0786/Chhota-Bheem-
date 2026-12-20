@@ -132,8 +132,9 @@ fun AdventureStageMapOverlay(
     onSelectOrUnlockHero: (String) -> Boolean = { false },
     modifier: Modifier = Modifier
 ) {
-    var selectedLevel by remember(hud.unlockedLevel) {
-        mutableIntStateOf(hud.unlockedLevel.coerceIn(1, KrishnaStageCatalog.levels.size))
+    val stageLevels = AdventureStages.levelsFor(hud.stageId)
+    var selectedLevel by remember(hud.stageId, hud.unlockedLevel) {
+        mutableIntStateOf(hud.unlockedLevel.coerceIn(1, stageLevels.size))
     }
     var activeModal by remember { mutableStateOf(HomeModal.NONE) }
 
@@ -314,12 +315,12 @@ fun AdventureStageMapOverlay(
 
 @Composable
 fun AdventureStageSelectOverlay(
-    onSelectKrishnaStage: () -> Unit,
+    onSelectStage: (String) -> Unit,
     onBackHome: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.fillMaxSize()) {
-        // Exact unmodified Stage Select image provided by user
+        // Exact Stage Select backdrop with Stage 1 ("1.Chhota Bheem Aur Krishna") on the left
         Image(
             painter = painterResource(id = R.drawable.img_stages_exact),
             contentDescription = "Select Stage",
@@ -333,7 +334,7 @@ fun AdventureStageSelectOverlay(
             val w = maxWidth
             val h = maxHeight
 
-            // Invisible hotspot over "1. Chhota Bheem Aur Krishna" poster card & title
+            // Stage 1: "1. Chhota Bheem Aur Krishna" poster card & title hotspot
             HomeHotspot(
                 xFrac = 0.075f,
                 yFrac = 0.165f,
@@ -343,7 +344,151 @@ fun AdventureStageSelectOverlay(
                 parentH = h,
                 testTag = "btn_stage_krishna",
                 contentDesc = STAGE_NAME_KRISHNA,
-                onClick = onSelectKrishnaStage
+                onClick = { onSelectStage(STAGE_ID_KRISHNA) }
+            )
+
+            // Stage 2 Poster Card: "2. Chhota Bheem aur Krishna patliputra city of dead"
+            Box(
+                modifier = Modifier
+                    .offset(x = w * 0.335f, y = h * 0.184f)
+                    .size(width = w * 0.185f, height = h * 0.638f)
+                    .border(1.5.dp, Color(0xCCFFE082), RoundedCornerShape(4.dp))
+                    .clip(RoundedCornerShape(4.dp))
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_stage_patliputra),
+                    contentDescription = STAGE_NAME_PATLIPUTRA,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            // Stage 2 matching bold white + pink-outlined title directly under Poster 2
+            Box(
+                modifier = Modifier
+                    .offset(x = w * 0.324f, y = h * 0.830f)
+                    .size(width = w * 0.207f, height = h * 0.150f),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                OutlinedArcadeText(
+                    text = "2.$STAGE_NAME_PATLIPUTRA",
+                    fontSize = 11.sp,
+                    fillColor = Color.White,
+                    strokeColor = Color(0xFFFF1E5A),
+                    strokeWidth = 5.5f,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 3,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            // Stage 2 full-column touch hotspot
+            HomeHotspot(
+                xFrac = 0.325f,
+                yFrac = 0.165f,
+                wFrac = 0.205f,
+                hFrac = 0.805f,
+                parentW = w,
+                parentH = h,
+                testTag = "btn_stage_patliputra",
+                contentDesc = STAGE_NAME_PATLIPUTRA,
+                onClick = { onSelectStage(STAGE_ID_PATLIPUTRA) }
+            )
+
+            // Stage 3 Poster Card: "3. Chhota Bheem Vs Aliens"
+            Box(
+                modifier = Modifier
+                    .offset(x = w * 0.542f, y = h * 0.184f)
+                    .size(width = w * 0.185f, height = h * 0.638f)
+                    .border(1.5.dp, Color(0xCC76FF03), RoundedCornerShape(4.dp))
+                    .clip(RoundedCornerShape(4.dp))
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_stage_aliens),
+                    contentDescription = STAGE_NAME_ALIENS,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            // Stage 3 matching bold white + pink-outlined title directly under Poster 3
+            Box(
+                modifier = Modifier
+                    .offset(x = w * 0.531f, y = h * 0.830f)
+                    .size(width = w * 0.207f, height = h * 0.150f),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                OutlinedArcadeText(
+                    text = "3.$STAGE_NAME_ALIENS",
+                    fontSize = 11.5.sp,
+                    fillColor = Color.White,
+                    strokeColor = Color(0xFFFF1E5A),
+                    strokeWidth = 5.5f,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 3,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            // Stage 3 full-column touch hotspot
+            HomeHotspot(
+                xFrac = 0.532f,
+                yFrac = 0.165f,
+                wFrac = 0.205f,
+                hFrac = 0.805f,
+                parentW = w,
+                parentH = h,
+                testTag = "btn_stage_aliens",
+                contentDesc = STAGE_NAME_ALIENS,
+                onClick = { onSelectStage(STAGE_ID_ALIENS) }
+            )
+
+            // Stage 4 Poster Card: "4. Chhota Bheem Journey to Petra"
+            Box(
+                modifier = Modifier
+                    .offset(x = w * 0.749f, y = h * 0.184f)
+                    .size(width = w * 0.185f, height = h * 0.638f)
+                    .border(1.5.dp, Color(0xCCD4A359), RoundedCornerShape(4.dp))
+                    .clip(RoundedCornerShape(4.dp))
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_stage_petra),
+                    contentDescription = STAGE_NAME_PETRA,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            // Stage 4 matching bold white + pink-outlined title directly under Poster 4
+            Box(
+                modifier = Modifier
+                    .offset(x = w * 0.738f, y = h * 0.830f)
+                    .size(width = w * 0.207f, height = h * 0.150f),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                OutlinedArcadeText(
+                    text = "4.$STAGE_NAME_PETRA",
+                    fontSize = 11.5.sp,
+                    fillColor = Color.White,
+                    strokeColor = Color(0xFFFF1E5A),
+                    strokeWidth = 5.5f,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 3,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            // Stage 4 full-column touch hotspot
+            HomeHotspot(
+                xFrac = 0.739f,
+                yFrac = 0.165f,
+                wFrac = 0.205f,
+                hFrac = 0.805f,
+                parentW = w,
+                parentH = h,
+                testTag = "btn_stage_petra",
+                contentDesc = STAGE_NAME_PETRA,
+                onClick = { onSelectStage(STAGE_ID_PETRA) }
             )
         }
 
@@ -383,17 +528,18 @@ fun AdventureLevelSelectOverlay(
     onBackToStages: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val maxLvl = KrishnaStageCatalog.levels.size
-    var selectedLevel by remember(hud.unlockedLevel) {
+    val stageLevels = AdventureStages.levelsFor(hud.stageId)
+    val maxLvl = stageLevels.size
+    var selectedLevel by remember(hud.stageId, hud.unlockedLevel) {
         mutableIntStateOf(hud.unlockedLevel.coerceIn(1, maxLvl))
     }
-    val chosenDef = KrishnaStageCatalog.level(selectedLevel)
+    val chosenDef = AdventureStages.level(hud.stageId, selectedLevel)
     val chosenEnemyCount = chosenDef.enemySpawns.count { !it.isBoss }
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Matching blurred sunlit backdrop with rich scrim so glossy tiles pop
+        // Matching stage poster backdrop with rich scrim so glossy tiles pop
         Image(
-            painter = painterResource(id = R.drawable.img_stages_exact),
+            painter = painterResource(id = hud.stagePosterRes),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
@@ -439,13 +585,18 @@ fun AdventureLevelSelectOverlay(
                     )
                 }
 
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     OutlinedArcadeText(
-                        text = STAGE_NAME_KRISHNA,
-                        fontSize = 20.sp,
+                        text = hud.stageName,
+                        fontSize = if (hud.stageName.length > 28) 15.sp else 20.sp,
                         fillColor = Color(0xFFFFEA70),
                         strokeColor = Color(0xFF1A1002),
-                        strokeWidth = 6f
+                        strokeWidth = 6f,
+                        maxLines = 2,
+                        textAlign = TextAlign.Center
                     )
                     Text(
                         text = "$maxLvl PROGRESSIVE LEVELS",
@@ -480,7 +631,7 @@ fun AdventureLevelSelectOverlay(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                gridItems(KrishnaStageCatalog.levels, key = { it.levelNumber }) { lvl ->
+                gridItems(stageLevels, key = { it.levelNumber }) { lvl ->
                     val unlocked = lvl.levelNumber <= hud.unlockedLevel
                     val cleared = lvl.levelNumber < hud.unlockedLevel
                     val selected = lvl.levelNumber == selectedLevel
@@ -514,21 +665,49 @@ fun AdventureLevelSelectOverlay(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
+                    val isAlienStage = hud.stageId == STAGE_ID_ALIENS
+                    val isPetraStage = hud.stageId == STAGE_ID_PETRA
+                    val isKytoBoss = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.KYTO }
+                    val isPetraBoss = chosenDef.isBossLevel && isPetraStage
+                    val isSoulBoss = !isAlienStage && !isPetraStage && chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.KIRMADA_SOUL }
+                    val isKalaHathBoss = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.KALA_HATH }
                     OutlinedArcadeText(
-                        text = if (chosenDef.isBossLevel) {
-                            "LVL 20 • FINAL BOSS: KIRMADA"
-                        } else {
-                            "LVL ${chosenDef.levelNumber} • ${chosenDef.title}"
+                        text = when {
+                            isKalaHathBoss -> "LVL 20 • FINAL BOSS: KALA HATH"
+                            isKytoBoss -> "LVL 20 • FINAL BOSS: KYTO"
+                            isPetraBoss -> "LVL 20 • FINAL BOSS: PETRA BOSS ARENA"
+                            isSoulBoss -> "LVL 20 • FINAL BOSS: KIRMADA (SOUL)"
+                            chosenDef.isBossLevel -> "LVL 20 • FINAL BOSS: KIRMADA"
+                            else -> "LVL ${chosenDef.levelNumber} • ${chosenDef.title}"
                         },
                         fontSize = 15.sp,
-                        fillColor = if (chosenDef.isBossLevel) Color(0xFFFFB4A2) else Color(0xFFFFEA8A),
+                        fillColor = when {
+                            isKytoBoss -> Color(0xFFB9F6CA)
+                            isPetraBoss -> Color(0xFFFFE0B2)
+                            isSoulBoss -> Color(0xFFE1BEE7)
+                            chosenDef.isBossLevel -> Color(0xFFFFB4A2)
+                            else -> Color(0xFFFFEA8A)
+                        },
                         strokeWidth = 4f
                     )
+                    val hasPetraSoldiers = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.PETRA_SOLDIER }
+                    val hasBazir = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.BAZIR }
+                    val enemyPlural = when {
+                        hasPetraSoldiers && hasBazir -> "Soldiers & Bazir"
+                        hasBazir -> "Bazir (Petra)"
+                        hasPetraSoldiers -> "Petra's Soldiers"
+                        chosenDef.enemySpawns.any { it.enemyKind.isAlien() } -> "Aliens"
+                        chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.ZOMBIE } -> "Zombies"
+                        else -> "Daanavs"
+                    }
                     Text(
-                        text = if (chosenDef.isBossLevel) {
-                            "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount Daanavs + Kirmada (150 HP)"
-                        } else {
-                            "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount Daanavs • ${chosenDef.pits.size} Pits • ${chosenDef.spikes.size} Spikes"
+                        text = when {
+                            isKalaHathBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kala Hath (200 HP • Sword & Fists)"
+                            isKytoBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kyto (200 HP • Triple Gun)"
+                            isPetraBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Petra Boss Arena"
+                            isSoulBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kirmada (Soul) (200 HP)"
+                            chosenDef.isBossLevel -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kirmada (150 HP)"
+                            else -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural • ${chosenDef.pits.size} Pits • ${chosenDef.spikes.size} Spikes"
                         },
                         color = Color(0xFFD6E4FF),
                         fontSize = 11.sp,
@@ -685,7 +864,13 @@ private fun ProgressiveLevelTile(
                     )
                 }
                 Text(
-                    text = if (lvl.isBossLevel) "KIRMADA" else "${lvl.lengthX.toInt()}m",
+                    text = when {
+                        lvl.enemySpawns.firstOrNull { it.isBoss }?.name == "PETRA BOSS" -> "PETRA BOSS"
+                        lvl.enemySpawns.any { it.enemyKind == EnemyKind.KYTO } -> "KYTO"
+                        lvl.enemySpawns.any { it.enemyKind == EnemyKind.KIRMADA_SOUL } -> "SOUL BOSS"
+                        lvl.isBossLevel -> "KIRMADA"
+                        else -> "${lvl.lengthX.toInt()}m"
+                    },
                     color = if (unlocked) Color(0xFFFFFDE7) else Color(0xB3CFD8DC),
                     fontSize = 9.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -894,11 +1079,47 @@ private fun CharacterModalContent(
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            RosterChip("DAANAV", "6 ft • 20 HP • 10W", R.drawable.sprite_daanav_stance, Color(0xFFA2D729), Modifier.weight(1f))
-            RosterChip("KIRMADA", "9 ft • 150 HP • 15W", R.drawable.sprite_kirmada_stance, Color(0xFFFF5E42), Modifier.weight(1f))
+            LazyRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                item {
+                    RosterChip("DAANAV", "6 ft • 20 HP • 10W", R.drawable.sprite_daanav_stance, Color(0xFFA2D729), Modifier.width(106.dp))
+                }
+                item {
+                    RosterChip("ZOMBIE", "5.5 ft • 20 HP • 10D", R.drawable.sprite_zombie_stance, Color(0xFF4DD0E1), Modifier.width(106.dp))
+                }
+                item {
+                    RosterChip("BLUE ALIEN", "3.5ft • 25HP • 12D", R.drawable.sprite_alien_blue, Color(0xFF40C4FF), Modifier.width(106.dp))
+                }
+                item {
+                    RosterChip("RED ALIEN", "4 ft • 25 HP • 12D", R.drawable.sprite_alien_red, Color(0xFFFF5252), Modifier.width(106.dp))
+                }
+                item {
+                    RosterChip("GREEN ALIEN", "4 ft • 25 HP • 12D", R.drawable.sprite_alien_green, Color(0xFF69F0AE), Modifier.width(106.dp))
+                }
+                item {
+                    RosterChip("KYTO", "5 ft • 200 HP • 15x3", R.drawable.sprite_kyto, Color(0xFFFF6D00), Modifier.width(108.dp))
+                }
+                item {
+                    RosterChip("PETRA'S SOLDIER", "6 ft • 20 HP • 10W", R.drawable.sprite_petra_soldier_stance, Color(0xFFD4A359), Modifier.width(114.dp))
+                }
+                item {
+                    RosterChip("BAZIR (PETRA)", "6 ft • 30 HP • 12D", R.drawable.sprite_bazir_stance, Color(0xFFFF9800), Modifier.width(114.dp))
+                }
+                item {
+                    RosterChip("KALA HATH", "6 ft • 200HP • 16D", R.drawable.sprite_kala_hath_stance, Color(0xFFFF5E42), Modifier.width(114.dp))
+                }
+                item {
+                    RosterChip("KIRMADA SOUL", "6.5ft • 200HP • 20D", R.drawable.sprite_kirmada_soul_stance, Color(0xFFCE93D8), Modifier.width(114.dp))
+                }
+                item {
+                    RosterChip("KIRMADA", "9 ft • 150 HP • 15W", R.drawable.sprite_kirmada_stance, Color(0xFFFF5E42), Modifier.width(106.dp))
+                }
+            }
             GlossyPillButton(
                 heightDp = 44.dp,
                 topColor = Color(0xFFFF7043),
@@ -906,12 +1127,12 @@ private fun CharacterModalContent(
                 lipColor = Color(0xFF871107),
                 borderColor = Color(0xFF4D0802),
                 cornerDp = 12.dp,
-                horizontalPadding = 12.dp,
+                horizontalPadding = 10.dp,
                 onClick = onOpenDuel
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Icon(Icons.Default.SportsKabaddi, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                    OutlinedArcadeText("1V1 DUEL", fontSize = 13.sp, strokeWidth = 5f)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Default.SportsKabaddi, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    OutlinedArcadeText("DUEL", fontSize = 12.sp, strokeWidth = 5f)
                 }
             }
         }
@@ -1064,9 +1285,10 @@ private fun AbilityLevelsModalContent(
     onPlaySelected: () -> Unit,
     onClose: () -> Unit
 ) {
-    val chosenDef = KrishnaStageCatalog.level(selectedLevel)
+    val stageLevels = AdventureStages.levelsFor(hud.stageId)
+    val chosenDef = AdventureStages.level(hud.stageId, selectedLevel)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ModalHeader("CHHOTA BHEEM AUR KRISHNA", onClose)
+        ModalHeader(hud.stageName.uppercase(), onClose)
         Text(
             text = "LEVEL ${chosenDef.levelNumber}: ${chosenDef.title} • ${chosenDef.subtitle}",
             color = Color(0xFFFFEA8A),
@@ -1074,7 +1296,7 @@ private fun AbilityLevelsModalContent(
             fontSize = 11.sp
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(KrishnaStageCatalog.levels) { lvl ->
+            items(stageLevels) { lvl ->
                 val unlocked = lvl.levelNumber <= hud.unlockedLevel
                 val cleared = lvl.levelNumber < hud.unlockedLevel
                 LevelNodeCard(
@@ -1340,15 +1562,21 @@ fun AdventureHud(
                 modifier = Modifier.padding(top = 2.dp)
             ) {
                 if (hud.bossActive) {
-                    OutlinedArcadeText(hud.bossName, fontSize = 14.sp, fillColor = Color(0xFFFFB4A2), strokeWidth = 5f)
+                    val isSoulForm = hud.bossName.contains("SOUL")
+                    OutlinedArcadeText(
+                        text = hud.bossName,
+                        fontSize = 14.sp,
+                        fillColor = if (isSoulForm) Color(0xFFE1BEE7) else Color(0xFFFFB4A2),
+                        strokeWidth = 5f
+                    )
                     Spacer(modifier = Modifier.height(2.dp))
                     Box(
                         modifier = Modifier
                             .width(196.dp)
                             .height(15.dp)
                             .clip(RoundedCornerShape(7.dp))
-                            .background(Color(0xEE2B0909))
-                            .border(2.dp, Color(0xFFFFD600), RoundedCornerShape(7.dp))
+                            .background(if (isSoulForm) Color(0xEE22082E) else Color(0xEE2B0909))
+                            .border(2.dp, if (isSoulForm) Color(0xFFE040FB) else Color(0xFFFFD600), RoundedCornerShape(7.dp))
                     ) {
                         Box(
                             modifier = Modifier
@@ -1356,7 +1584,11 @@ fun AdventureHud(
                                 .fillMaxHeight()
                                 .background(
                                     Brush.horizontalGradient(
-                                        colors = listOf(Color(0xFFFF5E42), Color(0xFFFFD800))
+                                        colors = if (isSoulForm) {
+                                            listOf(Color(0xFF7B1FA2), Color(0xFFE040FB))
+                                        } else {
+                                            listOf(Color(0xFFFF5E42), Color(0xFFFFD800))
+                                        }
                                     )
                                 )
                         )

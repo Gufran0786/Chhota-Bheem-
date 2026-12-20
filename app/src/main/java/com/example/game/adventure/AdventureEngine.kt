@@ -56,7 +56,10 @@ class AdventureEngine(
     var screen: AdventureScreenState = AdventureScreenState.STAGE_MAP
         private set
 
-    var currentLevel: AdventureLevelDef = KrishnaStageCatalog.level(1)
+    var currentStageId: String = AdventureStages.byId(prefs.selectedStageId).id
+        private set
+
+    var currentLevel: AdventureLevelDef = AdventureStages.level(currentStageId, 1)
         private set
 
     val selectedHero: HeroProfile
@@ -109,6 +112,8 @@ class AdventureEngine(
     val callouts = ArrayList<FloatingCallout>(20)
     val ambientLeaves = ArrayList<Particle>(26)
     val laserBeams = ArrayList<LaserBeamEffect>(8)
+    val purpleOrbs = ArrayList<PurpleOrbProjectile>(8)
+    val alienBullets = ArrayList<AlienBulletProjectile>(16)
 
     // Camera state
     var camX: Float = 5.4f
@@ -154,7 +159,8 @@ class AdventureEngine(
     init {
         sound.enabled = prefs.soundEnabled
         seedAmbientLeaves()
-        loadLevel(prefs.adventureUnlockedLevel.coerceIn(1, KrishnaStageCatalog.levels.size), startPlaying = false)
+        val maxLvl = AdventureStages.levelsFor(currentStageId).size
+        loadLevel(prefs.getUnlockedLevelForStage(currentStageId).coerceIn(1, maxLvl), startPlaying = false)
     }
 
     private fun seedAmbientLeaves() {
@@ -177,7 +183,8 @@ class AdventureEngine(
     }
 
     fun startLevel(levelNumber: Int) {
-        loadLevel(levelNumber.coerceIn(1, KrishnaStageCatalog.levels.size), startPlaying = true)
+        val maxLvl = AdventureStages.levelsFor(currentStageId).size
+        loadLevel(levelNumber.coerceIn(1, maxLvl), startPlaying = true)
     }
 
     fun restartLevel() {
@@ -185,7 +192,8 @@ class AdventureEngine(
     }
 
     fun startNextLevel() {
-        val next = (currentLevel.levelNumber + 1).coerceAtMost(KrishnaStageCatalog.levels.size)
+        val maxLvl = AdventureStages.levelsFor(currentStageId).size
+        val next = (currentLevel.levelNumber + 1).coerceAtMost(maxLvl)
         loadLevel(next, startPlaying = true)
     }
 
@@ -203,6 +211,15 @@ class AdventureEngine(
         blockHeld = false
         screen = AdventureScreenState.STAGE_SELECT
         publishHud()
+    }
+
+    fun selectStage(stageId: String) {
+        val resolved = AdventureStages.byId(stageId)
+        currentStageId = resolved.id
+        prefs.selectedStageId = resolved.id
+        val unlocked = prefs.getUnlockedLevelForStage(resolved.id).coerceIn(1, resolved.levels.size)
+        loadLevel(unlocked, startPlaying = false)
+        openLevelSelect()
     }
 
     fun openLevelSelect() {
@@ -294,7 +311,7 @@ class AdventureEngine(
     }
 
     private fun loadLevel(levelNumber: Int, startPlaying: Boolean) {
-        currentLevel = KrishnaStageCatalog.level(levelNumber)
+        currentLevel = AdventureStages.level(currentStageId, levelNumber)
         val hero = selectedHero
         px = 1.6f
         py = 0f
@@ -344,6 +361,22 @@ class AdventureEngine(
 
         enemies.clear()
         currentLevel.enemySpawns.forEachIndexed { idx, sp ->
+            val kind = sp.enemyKind
+            val (bScale, stanceFrac, wDmg) = when (kind) {
+                EnemyKind.KYTO -> Triple(KYTO_BODY_SCALE, KYTO_STANCE_BODY_FRACTION, KYTO_GUN_DMG)
+                EnemyKind.KIRMADA_SOUL -> Triple(KIRMADA_SOUL_BODY_SCALE, KIRMADA_SOUL_STANCE_BODY_FRACTION, KIRMADA_SOUL_HIT_DMG)
+                EnemyKind.KIRMADA -> Triple(KIRMADA_BODY_SCALE, KIRMADA_STANCE_BODY_FRACTION, KIRMADA_WEAPON_DMG)
+                EnemyKind.ZOMBIE -> Triple(ZOMBIE_BODY_SCALE, ZOMBIE_STANCE_BODY_FRACTION, ZOMBIE_HIT_DMG)
+                EnemyKind.ALIEN_BLUE, EnemyKind.ALIEN_RED, EnemyKind.ALIEN_GREEN ->
+                    Triple(sp.bodyScaleOverride ?: ALIEN_BODY_SCALE_TALL, ALIEN_STANCE_BODY_FRACTION, ALIEN_GUN_DMG)
+                EnemyKind.PETRA_SOLDIER ->
+                    Triple(PETRA_SOLDIER_BODY_SCALE, PETRA_SOLDIER_STANCE_BODY_FRACTION, PETRA_SOLDIER_SWORD_DMG)
+                EnemyKind.BAZIR ->
+                    Triple(BAZIR_BODY_SCALE, BAZIR_STANCE_BODY_FRACTION, BAZIR_HIT_DMG)
+                EnemyKind.KALA_HATH ->
+                    Triple(KALA_HATH_BODY_SCALE, KALA_HATH_STANCE_BODY_FRACTION, KALA_HATH_HIT_DMG)
+                EnemyKind.DAANAV -> Triple(DAANAV_BODY_SCALE, DAANAV_STANCE_BODY_FRACTION, DAANAV_WEAPON_DMG)
+            }
             enemies.add(
                 AdventureEnemy(
                     id = idx + 1,
@@ -353,12 +386,13 @@ class AdventureEngine(
                     patrolMaxX = (sp.x + sp.patrolRange).coerceAtMost(currentLevel.lengthX - 1.2f),
                     isBoss = sp.isBoss,
                     name = sp.name,
-                    bodyScale = if (sp.isBoss) KIRMADA_BODY_SCALE else DAANAV_BODY_SCALE,
-                    stanceBodyFraction = if (sp.isBoss) KIRMADA_STANCE_BODY_FRACTION else DAANAV_STANCE_BODY_FRACTION,
+                    enemyKind = kind,
+                    bodyScale = bScale,
+                    stanceBodyFraction = stanceFrac,
                     hp = sp.hp,
                     maxHp = sp.hp,
                     trailHp = sp.hp,
-                    weaponDamage = if (sp.isBoss) KIRMADA_WEAPON_DMG else DAANAV_WEAPON_DMG
+                    weaponDamage = wDmg
                 )
             )
         }
@@ -387,6 +421,8 @@ class AdventureEngine(
         shockwaves.clear()
         callouts.clear()
         laserBeams.clear()
+        purpleOrbs.clear()
+        alienBullets.clear()
 
         camX = 5.4f
         camY = 1.55f
@@ -558,6 +594,8 @@ class AdventureEngine(
         updateShockwaves(dt)
         updateCallouts(dt)
         updateLaserBeams(dt)
+        updatePurpleOrbs(dt)
+        updateAlienBullets(dt)
 
         // Smooth zoomed-out camera tracking with generous forward look-ahead
         val minCamX = if (bossArenaLocked) currentLevel.lengthX - 12.6f else 5.2f
@@ -908,6 +946,10 @@ class AdventureEngine(
                 sound.play(if (isKick) SoundEngine.Sfx.HIT_HEAVY else SoundEngine.Sfx.HIT_LIGHT, 0.85f)
                 onHaptic(isKick)
 
+                if (e.enemyKind == EnemyKind.KIRMADA_SOUL && e.hp > 0f && e.hp < KIRMADA_SOUL_TRANSFORM_HP && !e.transformedToKirmada) {
+                    transformKirmadaSoulToKirmada(e)
+                }
+
                 if (e.hp <= 0f) {
                     // Dramatic K.O. launch -> ground bounce -> stay flat on the grass!
                     e.isKoDown = true
@@ -936,6 +978,7 @@ class AdventureEngine(
 
     private fun stepEnemy(e: AdventureEnemy, dt: Float) {
         if (e.flashTimer > 0f) e.flashTimer = max(0f, e.flashTimer - dt)
+        if (e.transformAnimTimer > 0f) e.transformAnimTimer = max(0f, e.transformAnimTimer - dt)
         if (e.blockImpactTimer > 0f) e.blockImpactTimer = max(0f, e.blockImpactTimer - dt)
         if (e.landSquashTimer > 0f) e.landSquashTimer = max(0f, e.landSquashTimer - dt)
         if (e.attackCooldown > 0f) e.attackCooldown = max(0f, e.attackCooldown - dt)
@@ -999,8 +1042,16 @@ class AdventureEngine(
 
         val dx = px - e.x
         val dist = abs(dx)
-        val chaseRange = if (e.isBoss) 14.5f else 7.8f
-        val attackRange = if (e.isBoss) 8.4f else 2.45f
+        val chaseRange = when {
+            e.isBoss -> 14.5f
+            e.enemyKind.isAlien() -> 11.2f
+            else -> 7.8f
+        }
+        val attackRange = when {
+            e.isBoss -> 8.4f
+            e.enemyKind.isAlien() -> 6.6f
+            else -> 2.45f
+        }
 
         when {
             e.move == MoveId.ROLL_FWD -> {
@@ -1029,49 +1080,167 @@ class AdventureEngine(
                 e.x += e.vx * dt
                 e.vx *= 0.91f
                 if (e.isBoss) {
-                    // Kirmada (9 ft tall) unleashes a target-locked blazing yellow LASER BEAM from his skull axe!
-                    if (!e.attackHitDone && e.moveTime >= 0.22f) {
-                        e.attackHitDone = true
-                        val bossBaseH = 2.15f * e.bodyScale
-                        val originX = e.x + e.facing * (bossBaseH * 0.85f)
-                        val originY = e.y + (bossBaseH * 0.777f) / 0.85f
-                        val playerMidY = if (pMove == MoveId.CROUCH) py + 0.48f else py + 0.88f
+                    if (e.enemyKind == EnemyKind.KYTO) {
+                        // Kyto Boss (5 ft, 200 HP) fires 3 plasma shots AT ONCE (triple shoot, 15 HP dmg each)!
+                        if (!e.attackHitDone && e.moveTime >= 0.20f) {
+                            e.attackHitDone = true
+                            val bossBaseH = 2.15f * e.bodyScale
+                            val originX = e.x + e.facing * (bossBaseH * 0.38f)
+                            val originY = e.y + bossBaseH * 0.64f
+                            val playerMidY = if (pMove == MoveId.CROUCH) py + 0.45f else py + 0.88f
 
-                        // Lock beam aim straight from skull-axe tip directly onto Bheem's position!
-                        val closeRange = abs(px - e.x) <= bossBaseH * 0.95f && abs(py - e.y) <= 2.6f
-                        val aimDx = (px - originX).let { raw ->
-                            if (e.facing > 0f) raw.coerceAtLeast(0.8f) else raw.coerceAtMost(-0.8f)
+                            val aimDx = (px - originX).let { raw ->
+                                if (e.facing > 0f) raw.coerceAtLeast(0.75f) else raw.coerceAtMost(-0.75f)
+                            }
+                            val aimDy = playerMidY - originY
+                            val distLen = kotlin.math.sqrt(aimDx * aimDx + aimDy * aimDy).coerceAtLeast(0.01f)
+                            val dirX = aimDx / distLen
+                            val dirY = aimDy / distLen
+                            val shotSpeed = 11.6f
+                            val angleOffsets = floatArrayOf(-0.20f, 0f, 0.20f)
+                            val boltColors = longArrayOf(0xFF76FF03, 0xFFFF6D00, 0xFF76FF03)
+
+                            for (sIdx in 0..2) {
+                                val rad = angleOffsets[sIdx]
+                                val cs = cos(rad)
+                                val sn = sin(rad)
+                                val rvx = dirX * cs - dirY * sn
+                                val rvy = dirX * sn + dirY * cs
+                                alienBullets.add(
+                                    AlienBulletProjectile(
+                                        x = originX,
+                                        y = originY + (sIdx - 1) * 0.11f,
+                                        vx = rvx * shotSpeed,
+                                        vy = rvy * shotSpeed,
+                                        life = 1.65f,
+                                        maxLife = 1.65f,
+                                        damage = e.weaponDamage,
+                                        colorHex = boltColors[sIdx]
+                                    )
+                                )
+                            }
+                            e.vx = -e.facing * 1.9f
+                            spawnSparks(originX, originY, 16, 0xFF76FF03, heavy = true)
+                            spawnSparks(originX, originY, 10, 0xFFFF6D00, heavy = true)
+                            shockwaves.add(ShockwaveRing(originX, originY, 0f, 0.24f, 0.95f, 0xFF76FF03))
+                            spawnCallout(originX, originY + 0.50f, "TRIPLE SHOT!", 0xFFFF6D00, 1.04f)
+                            shakeMag = max(shakeMag, 8.0f)
+                            sound.play(SoundEngine.Sfx.SHADOW_DASH, 0.72f)
                         }
-                        val aimDy = (playerMidY - originY)
-                        val rayLen = kotlin.math.sqrt(aimDx * aimDx + aimDy * aimDy).coerceAtLeast(0.01f)
-                        val dirX = aimDx / rayLen
-                        val dirY = aimDy / rayLen
-                        val beamReach = (rayLen + 1.4f).coerceIn(2.4f, 10.5f)
-                        val endX = originX + dirX * beamReach
-                        val endY = (originY + dirY * beamReach).coerceAtLeast(0.18f)
+                    } else if (e.enemyKind == EnemyKind.KIRMADA_SOUL) {
+                        // Kirmada (Soul) (6.5 ft, 200 HP) creates and hurls a glowing purple energy orb (20 HP dmg)!
+                        if (!e.attackHitDone && e.moveTime >= 0.24f) {
+                            e.attackHitDone = true
+                            val bossBaseH = 2.15f * e.bodyScale
+                            val originX = e.x + e.facing * (bossBaseH * 0.56f)
+                            val originY = e.y + bossBaseH * 0.54f
+                            val playerMidY = if (pMove == MoveId.CROUCH) py + 0.48f else py + 0.88f
 
-                        laserBeams.add(LaserBeamEffect(originX, originY, endX, endY, 0.42f, 0.42f, e.facing))
-                        spawnSparks(originX, originY, 16, 0xFFFFEA00, heavy = true)
-                        shockwaves.add(ShockwaveRing(originX, originY, 0f, 0.26f, 1.15f, 0xFFFFEA00))
-                        spawnCallout(originX, originY + 0.5f, "LASER!", 0xFFFFEA00, 1.02f)
-                        shakeMag = max(shakeMag, 9.5f)
-                        sound.play(SoundEngine.Sfx.SHADOW_DASH, 0.85f)
+                            val aimDx = (px - originX).let { raw ->
+                                if (e.facing > 0f) raw.coerceAtLeast(0.75f) else raw.coerceAtMost(-0.75f)
+                            }
+                            val aimDy = (playerMidY - originY)
+                            val distLen = kotlin.math.sqrt(aimDx * aimDx + aimDy * aimDy).coerceAtLeast(0.01f)
+                            val orbSpeed = 8.8f
+                            purpleOrbs.add(
+                                PurpleOrbProjectile(
+                                    x = originX,
+                                    y = originY,
+                                    vx = (aimDx / distLen) * orbSpeed,
+                                    vy = (aimDy / distLen) * orbSpeed,
+                                    life = 1.75f,
+                                    maxLife = 1.75f,
+                                    damage = e.weaponDamage,
+                                    facing = e.facing
+                                )
+                            )
+                            spawnSparks(originX, originY, 16, 0xFFD54FFF, heavy = true)
+                            shockwaves.add(ShockwaveRing(originX, originY, 0f, 0.28f, 1.05f, 0xFFD54FFF))
+                            spawnCallout(originX, originY + 0.52f, "PURPLE ORB!", 0xFFE082FF, 1.0f)
+                            shakeMag = max(shakeMag, 7.5f)
+                            sound.play(SoundEngine.Sfx.SHADOW_DASH, 0.80f)
+                        }
+                    } else {
+                        // Kirmada unleashes a target-locked blazing yellow LASER BEAM from his skull axe!
+                        if (!e.attackHitDone && e.moveTime >= 0.22f) {
+                            e.attackHitDone = true
+                            val bossBaseH = 2.15f * e.bodyScale
+                            val originX = e.x + e.facing * (bossBaseH * 0.85f)
+                            val originY = e.y + (bossBaseH * 0.777f) / 0.85f
+                            val playerMidY = if (pMove == MoveId.CROUCH) py + 0.48f else py + 0.88f
 
-                        // Exact point-to-segment laser hit check (+ close-range skull-axe cleave if Bheem is inside!)
-                        val segX = endX - originX
-                        val segY = endY - originY
-                        val segLenSq = (segX * segX + segY * segY).coerceAtLeast(0.0001f)
-                        val tProj = (((px - originX) * segX + (playerMidY - originY) * segY) / segLenSq).coerceIn(0f, 1f)
-                        val closestX = originX + segX * tProj
-                        val closestY = originY + segY * tProj
-                        val distToBeam = kotlin.math.hypot(px - closestX, playerMidY - closestY)
-                        if (closeRange || distToBeam <= 0.98f) {
-                            spawnSparks(px, playerMidY, 14, 0xFFFFEA00, heavy = true)
-                            applyDamageToPlayer(e.weaponDamage, knockDir = e.facing, fromSpike = false)
+                            // Lock beam aim straight from skull-axe tip directly onto Bheem's position!
+                            val closeRange = abs(px - e.x) <= bossBaseH * 0.95f && abs(py - e.y) <= 2.6f
+                            val aimDx = (px - originX).let { raw ->
+                                if (e.facing > 0f) raw.coerceAtLeast(0.8f) else raw.coerceAtMost(-0.8f)
+                            }
+                            val aimDy = (playerMidY - originY)
+                            val rayLen = kotlin.math.sqrt(aimDx * aimDx + aimDy * aimDy).coerceAtLeast(0.01f)
+                            val dirX = aimDx / rayLen
+                            val dirY = aimDy / rayLen
+                            val beamReach = (rayLen + 1.4f).coerceIn(2.4f, 10.5f)
+                            val endX = originX + dirX * beamReach
+                            val endY = (originY + dirY * beamReach).coerceAtLeast(0.18f)
+
+                            laserBeams.add(LaserBeamEffect(originX, originY, endX, endY, 0.42f, 0.42f, e.facing))
+                            spawnSparks(originX, originY, 16, 0xFFFFEA00, heavy = true)
+                            shockwaves.add(ShockwaveRing(originX, originY, 0f, 0.26f, 1.15f, 0xFFFFEA00))
+                            spawnCallout(originX, originY + 0.5f, "LASER!", 0xFFFFEA00, 1.02f)
+                            shakeMag = max(shakeMag, 9.5f)
+                            sound.play(SoundEngine.Sfx.SHADOW_DASH, 0.85f)
+
+                            // Exact point-to-segment laser hit check (+ close-range skull-axe cleave if Bheem is inside!)
+                            val segX = endX - originX
+                            val segY = endY - originY
+                            val segLenSq = (segX * segX + segY * segY).coerceAtLeast(0.0001f)
+                            val tProj = (((px - originX) * segX + (playerMidY - originY) * segY) / segLenSq).coerceIn(0f, 1f)
+                            val closestX = originX + segX * tProj
+                            val closestY = originY + segY * tProj
+                            val distToBeam = kotlin.math.hypot(px - closestX, playerMidY - closestY)
+                            if (closeRange || distToBeam <= 0.98f) {
+                                spawnSparks(px, playerMidY, 14, 0xFFFFEA00, heavy = true)
+                                applyDamageToPlayer(e.weaponDamage, knockDir = e.facing, fromSpike = false)
+                            }
                         }
                     }
+                } else if (e.enemyKind.isAlien()) {
+                    // Alien fires an aimed plasma blaster shot from the gun in its hand (12 HP dmg)!
+                    if (!e.attackHitDone && e.moveTime >= 0.16f) {
+                        e.attackHitDone = true
+                        val alienBaseH = 2.15f * e.bodyScale
+                        val originX = e.x + e.facing * (alienBaseH * 0.55f)
+                        val originY = e.y + alienBaseH * 0.50f
+                        val playerMidY = if (pMove == MoveId.CROUCH) py + 0.45f else py + 0.86f
+                        val aimDx = (px - originX).let { raw ->
+                            if (e.facing > 0f) raw.coerceAtLeast(0.65f) else raw.coerceAtMost(-0.65f)
+                        }
+                        val aimDy = playerMidY - originY
+                        val aimLen = kotlin.math.sqrt(aimDx * aimDx + aimDy * aimDy).coerceAtLeast(0.01f)
+                        val bulletSpeed = 11.2f
+                        val boltColor = when (e.enemyKind) {
+                            EnemyKind.ALIEN_BLUE -> 0xFF40C4FF
+                            EnemyKind.ALIEN_RED -> 0xFFFF5252
+                            else -> 0xFF69F0AE
+                        }
+                        alienBullets.add(
+                            AlienBulletProjectile(
+                                x = originX,
+                                y = originY,
+                                vx = (aimDx / aimLen) * bulletSpeed,
+                                vy = (aimDy / aimLen) * bulletSpeed,
+                                life = 1.45f,
+                                maxLife = 1.45f,
+                                damage = e.weaponDamage,
+                                colorHex = boltColor
+                            )
+                        )
+                        e.vx = -e.facing * 1.4f
+                        spawnSparks(originX, originY, 8, boltColor, heavy = false)
+                        shockwaves.add(ShockwaveRing(originX, originY, 0f, 0.18f, 0.48f, boltColor))
+                        sound.play(SoundEngine.Sfx.WHOOSH_LIGHT, 0.72f)
+                    }
                 } else {
-                    // Daanav melee polearm strike — hits cleanly across its full drawn blade arc!
+                    // Daanav / Zombie melee strike — hits cleanly across its full drawn arc!
                     if (!e.attackHitDone && e.moveTime >= 0.22f && e.moveTime <= 0.50f) {
                         val inFrontOrClose = dx * e.facing >= -0.45f
                         if (inFrontOrClose && dist <= 2.75f && abs(py - e.y) <= 1.85f) {
@@ -1080,10 +1249,15 @@ class AdventureEngine(
                         }
                     }
                 }
-                if (e.moveTime >= (if (e.isBoss) 0.72f else 0.66f)) {
+                val atkEnd = when {
+                    e.isBoss -> 0.72f
+                    e.enemyKind.isAlien() -> 0.58f
+                    else -> 0.66f
+                }
+                if (e.moveTime >= atkEnd) {
                     e.move = if (e.grounded) MoveId.IDLE else MoveId.JUMP
                     e.moveTime = 0f
-                    e.attackCooldown = if (e.isBoss) 1.15f else 1.05f
+                    e.attackCooldown = if (e.isBoss || e.enemyKind.isAlien()) 1.15f else 1.05f
                 }
             }
             dist < chaseRange && (!e.isBoss || bossArenaLocked) -> {
@@ -1115,10 +1289,12 @@ class AdventureEngine(
                         sound.play(SoundEngine.Sfx.JUMP, 0.55f)
                     }
                     dist <= attackRange - 0.12f && e.attackCooldown <= 0f && e.grounded -> {
-                        e.move = if (rng.nextFloat() < 0.35f) MoveId.KICK_1 else MoveId.PUNCH_1
+                        e.move = if (!e.isBoss && e.enemyKind.isAlien()) {
+                            MoveId.PUNCH_1
+                        } else if (rng.nextFloat() < 0.35f) MoveId.KICK_1 else MoveId.PUNCH_1
                         e.moveTime = 0f
                         e.attackHitDone = false
-                        e.vx = e.facing * 2.5f
+                        e.vx = if (!e.isBoss && e.enemyKind.isAlien()) 0f else e.facing * 2.5f
                         e.isRunning = false
                         sound.play(SoundEngine.Sfx.WHOOSH_HEAVY, 0.55f)
                     }
@@ -1232,13 +1408,14 @@ class AdventureEngine(
     }
 
     private fun completeLevel() {
-        val nextUnlock = (currentLevel.levelNumber + 1).coerceAtMost(KrishnaStageCatalog.levels.size)
-        if (nextUnlock > prefs.adventureUnlockedLevel) {
-            prefs.adventureUnlockedLevel = nextUnlock
+        val maxLvl = AdventureStages.levelsFor(currentStageId).size
+        val nextUnlock = (currentLevel.levelNumber + 1).coerceAtMost(maxLvl)
+        if (nextUnlock > prefs.getUnlockedLevelForStage(currentStageId)) {
+            prefs.setUnlockedLevelForStage(currentStageId, nextUnlock)
         }
         sound.play(SoundEngine.Sfx.LEVEL_CLEAR, 0.92f)
         screenFlashAlpha = 0.35f
-        screen = if (currentLevel.levelNumber >= KrishnaStageCatalog.levels.size) {
+        screen = if (currentLevel.levelNumber >= maxLvl) {
             AdventureScreenState.STAGE_COMPLETE
         } else {
             AdventureScreenState.LEVEL_CLEAR
@@ -1342,13 +1519,119 @@ class AdventureEngine(
         }
     }
 
+    private fun updatePurpleOrbs(dt: Float) {
+        val playerMidY = if (pMove == MoveId.CROUCH) py + 0.45f else py + 0.88f
+        var i = purpleOrbs.size - 1
+        while (i >= 0) {
+            val orb = purpleOrbs[i]
+            orb.life -= dt
+            orb.x += orb.vx * dt
+            orb.y += orb.vy * dt
+            if (rng.nextFloat() < 0.55f) {
+                particles.add(
+                    Particle(
+                        x = orb.x + (rng.nextFloat() - 0.5f) * 0.2f,
+                        y = orb.y + (rng.nextFloat() - 0.5f) * 0.2f,
+                        vx = -orb.vx * 0.16f + (rng.nextFloat() - 0.5f) * 1.4f,
+                        vy = (rng.nextFloat() - 0.5f) * 1.4f,
+                        life = 0.22f,
+                        maxLife = 0.22f,
+                        size = 0.045f,
+                        colorHex = if (rng.nextFloat() < 0.5f) 0xFFD54FFF else 0xFF9C27B0,
+                        kind = ParticleKind.SPARK
+                    )
+                )
+            }
+            val hitPlayer = !pIsKoDown && abs(orb.x - px) <= 0.78f && abs(orb.y - playerMidY) <= 0.88f
+            if (hitPlayer) {
+                spawnSparks(orb.x, orb.y, 18, 0xFFD54FFF, heavy = true)
+                shockwaves.add(ShockwaveRing(orb.x, orb.y, 0f, 0.30f, 1.1f, 0xFFD54FFF))
+                applyDamageToPlayer(orb.damage, knockDir = if (orb.vx >= 0f) 1f else -1f, fromSpike = false)
+                purpleOrbs.removeAt(i)
+            } else if (orb.life <= 0f || orb.y <= 0.04f) {
+                spawnSparks(orb.x, orb.y.coerceAtLeast(0.08f), 10, 0xFFD54FFF, heavy = false)
+                purpleOrbs.removeAt(i)
+            }
+            i--
+        }
+    }
+
+    private fun updateAlienBullets(dt: Float) {
+        val playerMidY = if (pMove == MoveId.CROUCH) py + 0.45f else py + 0.86f
+        var i = alienBullets.size - 1
+        while (i >= 0) {
+            val b = alienBullets[i]
+            b.life -= dt
+            b.x += b.vx * dt
+            b.y += b.vy * dt
+            if (rng.nextFloat() < 0.35f) {
+                particles.add(
+                    Particle(
+                        x = b.x,
+                        y = b.y,
+                        vx = -b.vx * 0.12f,
+                        vy = (rng.nextFloat() - 0.5f) * 0.9f,
+                        life = 0.16f,
+                        maxLife = 0.16f,
+                        size = 0.032f,
+                        colorHex = b.colorHex,
+                        kind = ParticleKind.SPARK
+                    )
+                )
+            }
+            val hitPlayer = !pIsKoDown && abs(b.x - px) <= 0.70f && abs(b.y - playerMidY) <= 0.82f
+            if (hitPlayer) {
+                spawnSparks(b.x, b.y, 14, b.colorHex, heavy = true)
+                shockwaves.add(ShockwaveRing(b.x, b.y, 0f, 0.22f, 0.75f, b.colorHex))
+                applyDamageToPlayer(b.damage, knockDir = if (b.vx >= 0f) 1f else -1f, fromSpike = false)
+                alienBullets.removeAt(i)
+            } else if (b.life <= 0f || b.y <= 0.05f) {
+                spawnSparks(b.x, b.y.coerceAtLeast(0.08f), 6, b.colorHex, heavy = false)
+                alienBullets.removeAt(i)
+            }
+            i--
+        }
+    }
+
+    private fun transformKirmadaSoulToKirmada(e: AdventureEnemy) {
+        e.transformedToKirmada = true
+        e.enemyKind = EnemyKind.KIRMADA
+        e.name = "KIRMADA"
+        e.bodyScale = KIRMADA_BODY_SCALE
+        e.stanceBodyFraction = KIRMADA_STANCE_BODY_FRACTION
+        // Keep same remaining HP (< 100), same 200 maxHp, and same 20 HP hit damage!
+        e.transformAnimTimer = 0.70f
+        e.flashTimer = 0.32f
+        e.stunTimer = 0.42f
+        e.vx = 0f
+        e.move = MoveId.IDLE
+        e.moveTime = 0f
+        e.attackCooldown = 0.70f
+        e.blockTimer = 0f
+
+        val centerY = e.y + 1.55f * e.bodyScale
+        spawnSparks(e.x, centerY, 32, 0xFFD54FFF, heavy = true)
+        spawnSparks(e.x, centerY, 24, 0xFFFFEA00, heavy = true)
+        shockwaves.add(ShockwaveRing(e.x, centerY, 0f, 0.46f, 2.4f, 0xFFD54FFF))
+        shockwaves.add(ShockwaveRing(e.x, centerY, 0f, 0.38f, 1.8f, 0xFFFFEA00))
+        spawnCallout(e.x, e.y + 2.45f * e.bodyScale, "KIRMADA AWAKENS!", 0xFFFFEA00, 1.32f)
+        screenFlashAlpha = 0.48f
+        shakeMag = max(shakeMag, 14f)
+        sound.play(SoundEngine.Sfx.ROUND_GONG, 0.95f)
+        sound.play(SoundEngine.Sfx.SHADOW_DASH, 0.85f)
+        onHaptic(true)
+    }
+
     private fun buildSnapshot(): AdventureHudSnapshot {
         val hero = selectedHero
+        val stage = AdventureStages.byId(currentStageId)
         val safeMaxHp = pMaxHp.coerceAtLeast(1f)
         val boss = enemies.firstOrNull { it.isBoss }
         return AdventureHudSnapshot(
             screen = screen,
-            stageName = STAGE_NAME_KRISHNA,
+            stageId = stage.id,
+            stageName = stage.name,
+            stagePosterRes = stage.posterRes,
             selectedHeroId = hero.id,
             heroName = hero.name,
             heroPortraitRes = hero.portraitRes,
@@ -1356,7 +1639,7 @@ class AdventureEngine(
             levelNumber = currentLevel.levelNumber,
             levelTitle = currentLevel.title,
             levelSubtitle = currentLevel.subtitle,
-            unlockedLevel = prefs.adventureUnlockedLevel,
+            unlockedLevel = prefs.getUnlockedLevelForStage(stage.id),
             arena = currentLevel.arena,
             hpCurrent = kotlin.math.ceil(pHp).toInt().coerceAtLeast(0),
             hpMax = safeMaxHp.toInt(),
