@@ -101,6 +101,9 @@ object AdventureRenderer {
             STAGE_ID_MAYANAGARI -> Color(0x229C27B0)
             STAGE_ID_SHAOLIN -> Color(0x18FFF1C4)
             STAGE_ID_KATHMANDU -> Color(0x1AD9ECFF)
+            STAGE_ID_HANUMAN -> Color(0x1AD4FFF4)
+            STAGE_ID_DAMYAN -> Color(0x20FFE082)
+            STAGE_ID_RISE_KIRMADA -> Color(0x2EFF5722)
             else -> Color(0x14FFE599)
         }
         val mistBottom = when (stageId) {
@@ -109,6 +112,9 @@ object AdventureRenderer {
             STAGE_ID_MAYANAGARI -> Color(0x452A0826)
             STAGE_ID_SHAOLIN -> Color(0x281B2418)
             STAGE_ID_KATHMANDU -> Color(0x2E162233)
+            STAGE_ID_HANUMAN -> Color(0x26122922)
+            STAGE_ID_DAMYAN -> Color(0x2C4A2B05)
+            STAGE_ID_RISE_KIRMADA -> Color(0x453B0E05)
             else -> Color(0x241B1208)
         }
         drawRect(
@@ -137,11 +143,15 @@ object AdventureRenderer {
                     STAGE_ID_MAYANAGARI -> Color(0xBB3A0B30)
                     STAGE_ID_SHAOLIN -> Color(0xAA18241C)
                     STAGE_ID_KATHMANDU -> Color(0xAA162638)
+                    STAGE_ID_HANUMAN -> Color(0xAA123029)
+                    STAGE_ID_DAMYAN -> Color(0xAA4D2C06)
+                    STAGE_ID_RISE_KIRMADA -> Color(0xBB4A1208)
                     else -> Color(0xAA0C0A09)
                 }
                 val pitBot = when (stageId) {
                     STAGE_ID_MAYANAGARI -> Color(0xF0120312)
                     STAGE_ID_PATLIPUTRA -> Color(0xF0081110)
+                    STAGE_ID_RISE_KIRMADA -> Color(0xF01A0503)
                     else -> Color(0xEE070506)
                 }
                 drawRect(
@@ -165,6 +175,9 @@ object AdventureRenderer {
             STAGE_ID_MAYANAGARI -> listOf(Color(0xFF75284A), Color(0xFF47142E), Color(0xFF210716))
             STAGE_ID_SHAOLIN -> listOf(Color(0xFFA8A08C), Color(0xFF706958), Color(0xFF3D392E))
             STAGE_ID_KATHMANDU -> listOf(Color(0xFF8E9AA8), Color(0xFF5A6673), Color(0xFF313A45))
+            STAGE_ID_HANUMAN -> listOf(Color(0xFF6B807B), Color(0xFF455952), Color(0xFF23302B))
+            STAGE_ID_DAMYAN -> listOf(Color(0xFFD9A338), Color(0xFFAA711A), Color(0xFF613B09))
+            STAGE_ID_RISE_KIRMADA -> listOf(Color(0xFF8C462A), Color(0xFF5A2715), Color(0xFF2E1208))
             else -> listOf(Color(0xFF8C6239), Color(0xFF5B3B1E), Color(0xFF362110))
         }
         val platCapColors = when (stageId) {
@@ -173,6 +186,9 @@ object AdventureRenderer {
             STAGE_ID_MAYANAGARI -> listOf(Color(0xFFE040FB), Color(0xFF8E24AA))
             STAGE_ID_SHAOLIN -> listOf(Color(0xFF4CAF50), Color(0xFF216E45))
             STAGE_ID_KATHMANDU -> listOf(Color(0xFFF2F7FC), Color(0xFFB6C8D9))
+            STAGE_ID_HANUMAN -> listOf(Color(0xFF7BE063), Color(0xFF368E3F))
+            STAGE_ID_DAMYAN -> listOf(Color(0xFFFFE57F), Color(0xFFFFB300))
+            STAGE_ID_RISE_KIRMADA -> listOf(Color(0xFFD68932), Color(0xFF7D5D1E))
             else -> listOf(Color(0xFF9BE640), Color(0xFF4E9A1F))
         }
         for (plat in level.platforms) {
@@ -210,12 +226,28 @@ object AdventureRenderer {
                 size = Size(pw + 4f, ph * 0.40f),
                 cornerRadius = CornerRadius(7f, 7f)
             )
-            // Crisp detail seams on Mayanagari, Shaolin, Patliputra & Kathmandu pagoda ledges
-            if (stageId == STAGE_ID_SHAOLIN || stageId == STAGE_ID_MAYANAGARI || stageId == STAGE_ID_PATLIPUTRA || stageId == STAGE_ID_KATHMANDU) {
+            // Crisp snow drift patches across Stage 8 grassy-snowy platforms
+            if (stageId == STAGE_ID_HANUMAN) {
+                drawRoundRect(
+                    color = Color(0xE6F2FAFF),
+                    topLeft = Offset(tl.x + 2f, tl.y - 2f),
+                    size = Size(pw * 0.44f, ph * 0.32f),
+                    cornerRadius = CornerRadius(6f, 6f)
+                )
+                drawOval(
+                    color = Color(0xCCF2FAFF),
+                    topLeft = Offset(tl.x + pw * 0.58f, tl.y - 2f),
+                    size = Size(pw * 0.34f, ph * 0.28f)
+                )
+            }
+            // Crisp detail seams on Mayanagari, Shaolin, Patliputra, Kathmandu & Damyan golden ledges
+            if (stageId == STAGE_ID_SHAOLIN || stageId == STAGE_ID_MAYANAGARI || stageId == STAGE_ID_PATLIPUTRA || stageId == STAGE_ID_KATHMANDU || stageId == STAGE_ID_DAMYAN || stageId == STAGE_ID_RISE_KIRMADA) {
                 val trimColor = when (stageId) {
                     STAGE_ID_SHAOLIN -> Color(0xFF9E2A2B)
                     STAGE_ID_MAYANAGARI -> Color(0xAAFF9CE8)
                     STAGE_ID_KATHMANDU -> Color(0xFFD49A2A)
+                    STAGE_ID_DAMYAN -> Color(0xEEFFF59D)
+                    STAGE_ID_RISE_KIRMADA -> Color(0xCCFF8A65)
                     else -> Color(0x66111614)
                 }
                 drawLine(
@@ -336,6 +368,14 @@ object AdventureRenderer {
         val leopardStance = sprites[R.drawable.sprite_leopard_stance]
         val chefLeopardStance = sprites[R.drawable.sprite_chef_leopard_stance]
         val agnamaanStance = sprites[R.drawable.sprite_agnamaan_stance]
+        val makkhichoosStance = sprites[R.drawable.sprite_makkhichoos_stance]
+        val badWitchStance = sprites[R.drawable.sprite_bad_witch_stance]
+        val iceDevilStance = sprites[R.drawable.sprite_ice_devil_stance]
+        val kaalSainikStance = sprites[R.drawable.sprite_kaal_sainik_stance]
+        val skandiStance = sprites[R.drawable.sprite_skandi_stance]
+        val damyanStance = sprites[R.drawable.sprite_damyan_stance]
+        val vambireGhostStance = sprites[R.drawable.sprite_vambire_ghost_stance]
+        val kirmadaVampireStance = sprites[R.drawable.sprite_kirmada_vampire_stance]
         val kytoBmp = sprites[R.drawable.sprite_kyto]
         val kirmadaSoulStance = sprites[R.drawable.sprite_kirmada_soul_stance]
         val kirmadaSoulAttack = sprites[R.drawable.sprite_kirmada_soul_attack]
@@ -362,6 +402,14 @@ object AdventureRenderer {
                 EnemyKind.LEOPARD -> leopardStance
                 EnemyKind.CHEF_LEOPARD -> chefLeopardStance
                 EnemyKind.AGNAMAAN -> agnamaanStance
+                EnemyKind.MAKKHICHOOS -> makkhichoosStance
+                EnemyKind.BAD_WITCH -> badWitchStance
+                EnemyKind.ICE_DEVIL -> iceDevilStance
+                EnemyKind.KAAL_SAINIK -> kaalSainikStance
+                EnemyKind.SKANDI -> skandiStance
+                EnemyKind.DAMYAN -> damyanStance
+                EnemyKind.VAMBIRE_GHOST -> vambireGhostStance
+                EnemyKind.KIRMADA_VAMPIRE -> kirmadaVampireStance
                 EnemyKind.PETRA_SOLDIER -> if (isAtk && !isKickMove) petraSoldierAttack else petraSoldierStance
                 EnemyKind.BAZIR -> if (isAtk && !isKickMove) bazirAttack else bazirStance
                 EnemyKind.KALA_HATH -> if (isAtk && !isKickMove) kalaHathAttack else kalaHathStance
@@ -374,6 +422,11 @@ object AdventureRenderer {
             val useStanceShape = !isAtk || isKickMove && e.enemyKind != EnemyKind.KAIFU ||
                 e.enemyKind == EnemyKind.LEOPARD || e.enemyKind == EnemyKind.CHEF_LEOPARD ||
                 e.enemyKind == EnemyKind.AGNAMAAN ||
+                e.enemyKind == EnemyKind.MAKKHICHOOS || e.enemyKind == EnemyKind.BAD_WITCH ||
+                e.enemyKind == EnemyKind.ICE_DEVIL ||
+                e.enemyKind == EnemyKind.KAAL_SAINIK || e.enemyKind == EnemyKind.SKANDI ||
+                e.enemyKind == EnemyKind.DAMYAN || e.enemyKind == EnemyKind.VAMBIRE_GHOST ||
+                e.enemyKind == EnemyKind.KIRMADA_VAMPIRE ||
                 e.enemyKind == EnemyKind.KYTO || e.enemyKind == EnemyKind.BLACK_PANTHER || e.enemyKind.isAlien()
             drawEnemyFighter(e, bmp, useStanceShape, engine.worldTime, ::worldToScreen, ppm)
         }
@@ -399,34 +452,37 @@ object AdventureRenderer {
             drawBheem(engine, hBmp, heroRes == hero.stanceSpriteRes, ::worldToScreen, ppm)
         }
 
-        // 9.5. Kirmada blazing YELLOW Laser Beams shooting straight from his skull axe!
+        // 9.5. Blazing Laser Beams (Kirmada YELLOW skull-axe laser & Damyan GREEN crystal-staff laser!)
         for (beam in engine.laserBeams) {
             val ratio = (beam.life / beam.maxLife).coerceIn(0f, 1f)
             val startPt = worldToScreen(beam.originX, beam.originY)
             val endPt = worldToScreen(beam.endX, beam.endY)
             val pulse = 0.85f + 0.15f * sin(engine.worldTime * 68f)
-            // Blazing yellow muzzle charge orb at the skull axe tip
+            val mainCol = Color(beam.colorHex)
+            val outerCol = Color(beam.outerColorHex)
+            val sparkCol = Color(beam.sparkColorHex)
+            // Blazing muzzle charge orb at the weapon tip
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFFFFFFFF), Color(0xFFFFEA00), Color(0x00FF9800)),
+                    colors = listOf(Color(0xFFFFFFFF), mainCol, outerCol.copy(alpha = 0f)),
                     center = startPt,
-                    radius = (ppm * 0.62f * ratio * pulse).coerceAtLeast(10f)
+                    radius = (ppm * 0.65f * ratio * pulse).coerceAtLeast(10f)
                 ),
-                radius = (ppm * 0.62f * ratio * pulse).coerceAtLeast(10f),
+                radius = (ppm * 0.65f * ratio * pulse).coerceAtLeast(10f),
                 center = startPt
             )
-            // Outer amber-yellow glow beam
+            // Outer glow beam
             drawLine(
-                color = Color(0x99FFB300).copy(alpha = ratio * 0.88f),
+                color = outerCol.copy(alpha = ratio * 0.88f),
                 start = startPt, end = endPt,
-                strokeWidth = (36f * ratio * pulse).coerceAtLeast(8f),
+                strokeWidth = (38f * ratio * pulse).coerceAtLeast(8f),
                 cap = StrokeCap.Round
             )
-            // Mid electric yellow laser plasma
+            // Mid electric plasma beam
             drawLine(
-                color = Color(0xFFFFEA00).copy(alpha = ratio),
+                color = mainCol.copy(alpha = ratio),
                 start = startPt, end = endPt,
-                strokeWidth = (18f * ratio * pulse).coerceAtLeast(4f),
+                strokeWidth = (19f * ratio * pulse).coerceAtLeast(4f),
                 cap = StrokeCap.Round
             )
             // Incandescent white-hot inner laser core
@@ -436,7 +492,7 @@ object AdventureRenderer {
                 strokeWidth = (7f * ratio).coerceAtLeast(2f),
                 cap = StrokeCap.Round
             )
-            // Crackling yellow energy sparks along the laser beam
+            // Crackling energy sparks along the laser beam
             val segs = 6
             val zigPath = Path()
             for (s in 0..segs) {
@@ -448,8 +504,8 @@ object AdventureRenderer {
             }
             drawPath(
                 path = zigPath,
-                color = Color(0xFFFFFF9D).copy(alpha = ratio * 0.82f),
-                style = Stroke(width = 3.2f)
+                color = sparkCol.copy(alpha = ratio * 0.86f),
+                style = Stroke(width = 3.4f)
             )
         }
 
@@ -611,6 +667,9 @@ object AdventureRenderer {
             STAGE_ID_MAYANAGARI -> listOf(Color(0xFF692144), Color(0xFF3E1028), Color(0xFF1B0512))
             STAGE_ID_SHAOLIN -> listOf(Color(0xFF8C8470), Color(0xFF565143), Color(0xFF2D2A22))
             STAGE_ID_KATHMANDU -> listOf(Color(0xFF6B7785), Color(0xFF424D5A), Color(0xFF222933))
+            STAGE_ID_HANUMAN -> listOf(Color(0xFF5C736B), Color(0xFF394D46), Color(0xFF1E2B26))
+            STAGE_ID_DAMYAN -> listOf(Color(0xFFDDA13E), Color(0xFFA76D1D), Color(0xFF5E390B))
+            STAGE_ID_RISE_KIRMADA -> listOf(Color(0xFF9C4D28), Color(0xFF5F2612), Color(0xFF2B0E06)) // Red-sunset Dholakpur earth
             else -> listOf(Color(0xFF9C6D3B), Color(0xFF6B4523), Color(0xFF3B230F)) // Dholakpur warm village earth
         }
         drawRect(
@@ -665,6 +724,22 @@ object AdventureRenderer {
                             )
                         }
                     }
+                    // Ghostly Patliputra iron lantern post every 5 tiles
+                    if (abs(i) % 5 == 3 && wx > startX + 1.0f && wx < endX - 1.0f) {
+                        val lx = px + tw * 0.72f
+                        val lH = ppm * 0.62f
+                        drawRect(color = Color(0xCC263238), topLeft = Offset(lx - 3f, groundY - lH), size = Size(6f, lH))
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0xBB64FFDA), Color.Transparent),
+                                center = Offset(lx, groundY - lH),
+                                radius = 16f
+                            ),
+                            radius = 16f,
+                            center = Offset(lx, groundY - lH)
+                        )
+                        drawCircle(color = Color(0xFFE0F2F1), radius = 4f, center = Offset(lx, groundY - lH))
+                    }
                     // Subtle pale graveyard mist drift over ground
                     val mistAlpha = 0.14f + 0.06f * sin(worldTime * 1.8f + i)
                     drawOval(
@@ -675,7 +750,7 @@ object AdventureRenderer {
                 }
             }
             STAGE_ID_PETRA -> {
-                // Rippled golden desert sand path + carved rose-sandstone rocks
+                // Rippled golden desert sand path + carved rose-sandstone blocks & ancient canyon pillars
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(Color(0xFFFAD38B), Color(0xFFE0A150), Color(0xFFB56E30)),
@@ -684,6 +759,12 @@ object AdventureRenderer {
                     ),
                     topLeft = Offset(sx, groundY - 5f),
                     size = Size(gw, 35f)
+                )
+                drawLine(
+                    color = Color(0xCCFFEAB3),
+                    start = Offset(sx, groundY - 3f),
+                    end = Offset(ex, groundY - 3f),
+                    strokeWidth = 3f
                 )
                 for (i in firstTile..lastTile) {
                     val wx = i * tileStep
@@ -700,15 +781,32 @@ object AdventureRenderer {
                     )
                     // Embedded warm sandstone pebbles/blocks
                     drawRoundRect(
-                        color = Color(0x669E5221),
-                        topLeft = Offset(px + tw * 0.25f, groundY + 22f + (abs(i) % 3) * 10f),
-                        size = Size(tw * 0.34f, 12f),
+                        color = Color(0x889E5221),
+                        topLeft = Offset(px + tw * 0.25f, groundY + 20f + (abs(i) % 3) * 8f),
+                        size = Size(tw * 0.36f, 12f),
                         cornerRadius = CornerRadius(6f, 6f)
                     )
+                    // Carved Nabataean sandstone pillar/bollard every 5 tiles
+                    if (abs(i) % 5 == 2 && wx > startX + 1.0f && wx < endX - 1.0f) {
+                        val pillarX = px + tw * 0.5f
+                        val pH = ppm * 0.52f
+                        drawRoundRect(
+                            color = Color(0xCCBF6A32),
+                            topLeft = Offset(pillarX - 9f, groundY - pH),
+                            size = Size(18f, pH),
+                            cornerRadius = CornerRadius(3f, 3f)
+                        )
+                        drawRoundRect(
+                            color = Color(0xDDEEB169),
+                            topLeft = Offset(pillarX - 12f, groundY - pH - 5f),
+                            size = Size(24f, 8f),
+                            cornerRadius = CornerRadius(2f, 2f)
+                        )
+                    }
                 }
             }
             STAGE_ID_MAYANAGARI -> {
-                // Mystic carved crimson-violet temple flagstones + glowing magenta rune seam
+                // Mystic carved crimson-violet temple flagstones + glowing magenta rune seam & crystal braziers
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(Color(0xFF9C3666), Color(0xFF5C1B3B), Color(0xFF2E0B20)),
@@ -726,7 +824,8 @@ object AdventureRenderer {
                     strokeWidth = 3.5f
                 )
                 for (i in firstTile..lastTile) {
-                    val px = worldToScreen(i * tileStep, 0f).x
+                    val wx = i * tileStep
+                    val px = worldToScreen(wx, 0f).x
                     val tw = tileStep * ppm
                     // Ornate temple stone slab divisions
                     drawRoundRect(
@@ -735,20 +834,36 @@ object AdventureRenderer {
                         size = Size((tw - 5f).coerceAtLeast(8f), 16f),
                         cornerRadius = CornerRadius(3f, 3f)
                     )
-                    // Faint glowing diamond rune mark on every other tile
+                    // Glowing diamond rune mark on every other tile
                     if (abs(i) % 2 == 0) {
                         val cx = px + tw * 0.5f
                         val cy = groundY + 28f
                         drawCircle(
-                            color = Color(0xFFE040FB).copy(alpha = 0.42f * runeGlow),
-                            radius = 5f,
+                            color = Color(0xFFE040FB).copy(alpha = 0.48f * runeGlow),
+                            radius = 5.5f,
                             center = Offset(cx, cy)
                         )
+                    }
+                    // Mystic glowing crystal brazier every 5 tiles
+                    if (abs(i) % 5 == 1 && wx > startX + 1.0f && wx < endX - 1.0f) {
+                        val bx = px + tw * 0.5f
+                        val bH = ppm * 0.46f
+                        drawRect(color = Color(0xDD3E1028), topLeft = Offset(bx - 7f, groundY - bH), size = Size(14f, bH))
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0xBBFF80AB), Color.Transparent),
+                                center = Offset(bx, groundY - bH - 4f),
+                                radius = 17f
+                            ),
+                            radius = 17f,
+                            center = Offset(bx, groundY - bH - 4f)
+                        )
+                        drawCircle(color = Color(0xFFF3E5F5), radius = 4.5f, center = Offset(bx, groundY - bH - 4f))
                     }
                 }
             }
             STAGE_ID_SHAOLIN -> {
-                // Ancient Chinese courtyard flagstone path + jade moss seams & crimson wooden rail posts
+                // Ancient Chinese courtyard flagstone path + jade moss seams & crimson lantern posts
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(Color(0xFFC7BFA8), Color(0xFF918975), Color(0xFF575245)),
@@ -781,20 +896,28 @@ object AdventureRenderer {
                         radius = 4f,
                         center = Offset(px + tw - 2f, groundY + 6f)
                     )
-                    // Crimson wooden Shaolin courtyard post every 4 tiles along the far rim
+                    // Crimson wooden Shaolin courtyard post with glowing hanging red-gold lantern every 4 tiles
                     if (abs(i) % 4 == 2 && wx > startX + 0.9f && wx < endX - 0.9f) {
-                        val postH = ppm * 0.42f
+                        val postH = ppm * 0.62f
+                        val postX = px + tw * 0.5f
                         drawRect(
                             color = Color(0xCC8E2424),
-                            topLeft = Offset(px + tw * 0.5f - 4f, groundY - postH),
+                            topLeft = Offset(postX - 4f, groundY - postH),
                             size = Size(8f, postH)
                         )
                         drawRoundRect(
                             color = Color(0xE0C62828),
-                            topLeft = Offset(px + tw * 0.5f - 7f, groundY - postH - 5f),
-                            size = Size(14f, 7f),
+                            topLeft = Offset(postX - 8f, groundY - postH - 5f),
+                            size = Size(16f, 7f),
                             cornerRadius = CornerRadius(2f, 2f)
                         )
+                        val sway = sin(worldTime * 2.5f + i) * 3f
+                        val lanX = postX + 12f + sway
+                        val lanY = groundY - postH + 10f
+                        drawLine(color = Color(0xCC6D4C41), start = Offset(postX + 4f, groundY - postH + 1f), end = Offset(lanX, lanY - 5f), strokeWidth = 2f)
+                        drawCircle(color = Color(0x66FFB300), radius = 14f, center = Offset(lanX, lanY))
+                        drawOval(color = Color(0xFFE53935), topLeft = Offset(lanX - 6f, lanY - 7f), size = Size(12f, 14f))
+                        drawOval(color = Color(0xFFFFD54F), topLeft = Offset(lanX - 3f, lanY - 4f), size = Size(6f, 8f))
                     }
                 }
             }
@@ -864,8 +987,243 @@ object AdventureRenderer {
                     }
                 }
             }
+            STAGE_ID_HANUMAN -> {
+                // "Chhota Bheem aur Hanuman": half snowy/icy, half lush emerald grassy mountain meadow path!
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFF7AD957), Color(0xFF439E3B), Color(0xFF29662A)),
+                        startY = groundY - 5f,
+                        endY = groundY + 28f
+                    ),
+                    topLeft = Offset(sx, groundY - 5f),
+                    size = Size(gw, 33f)
+                )
+                // Soft frosty mist line along upper edge
+                drawLine(
+                    color = Color(0xCCF0FBFF),
+                    start = Offset(sx, groundY - 3f),
+                    end = Offset(ex, groundY - 3f),
+                    strokeWidth = 3.5f
+                )
+                for (i in firstTile..lastTile) {
+                    val wx = i * tileStep
+                    val px = worldToScreen(wx, 0f).x
+                    val tw = tileStep * ppm
+                    val isSnowTile = (abs(i) % 2 == 0)
+                    if (isSnowTile) {
+                        // Crisp snow drift slab over the emerald grass
+                        drawRoundRect(
+                            color = Color(0xEEF3FAFF),
+                            topLeft = Offset(px - 2f, groundY - 4f),
+                            size = Size(tw * 0.88f, 18f),
+                            cornerRadius = CornerRadius(8f, 8f)
+                        )
+                        // Icy cyan underside shadow
+                        drawRoundRect(
+                            color = Color(0x99B3E5FC),
+                            topLeft = Offset(px + 2f, groundY + 9f),
+                            size = Size(tw * 0.80f, 6f),
+                            cornerRadius = CornerRadius(4f, 4f)
+                        )
+                    } else {
+                        // Lush green grass turf tufts & alpine stepping stone
+                        drawRoundRect(
+                            color = Color(0xFF5FB841),
+                            topLeft = Offset(px + 2f, groundY - 2f),
+                            size = Size((tw - 6f).coerceAtLeast(8f), 14f),
+                            cornerRadius = CornerRadius(5f, 5f)
+                        )
+                        drawOval(
+                            color = Color(0xFFB2D4E0),
+                            topLeft = Offset(px + tw * 0.25f, groundY + 6f),
+                            size = Size(tw * 0.42f, 10f)
+                        )
+                        // Bright grass blades peeking up beside the snow
+                        drawLine(
+                            color = Color(0xFF9DF059),
+                            start = Offset(px + tw * 0.16f, groundY + 1f),
+                            end = Offset(px + tw * 0.12f, groundY - 9f),
+                            strokeWidth = 3f,
+                            cap = StrokeCap.Round
+                        )
+                        drawLine(
+                            color = Color(0xFF81C784),
+                            start = Offset(px + tw * 0.21f, groundY + 2f),
+                            end = Offset(px + tw * 0.26f, groundY - 7f),
+                            strokeWidth = 2.6f,
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    // Tiny sparkling ice crystal or alpine wildflower every 3 tiles
+                    if (abs(i) % 3 == 1 && wx > startX + 0.8f && wx < endX - 0.8f) {
+                        val decoX = px + tw * 0.68f
+                        drawCircle(
+                            color = if (isSnowTile) Color(0xCC80DEEA) else Color(0xEEFFEE58),
+                            radius = 4f,
+                            center = Offset(decoX, groundY - 5f)
+                        )
+                    }
+                }
+            }
+            STAGE_ID_DAMYAN -> {
+                // "Chhota Bheem and Curse of Damyan": golden desert sand path with gilded sandstone blocks & green serpent lamps!
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFFFAD375), Color(0xFFDDA036), Color(0xFF9D6419)),
+                        startY = groundY - 4f,
+                        endY = groundY + 30f
+                    ),
+                    topLeft = Offset(sx, groundY - 4f),
+                    size = Size(gw, 34f)
+                )
+                // Sun-bleached shimmering golden sand crest
+                drawLine(
+                    color = Color(0xEEFFF3C0),
+                    start = Offset(sx, groundY - 2f),
+                    end = Offset(ex, groundY - 2f),
+                    strokeWidth = 3.5f
+                )
+                for (i in firstTile..lastTile) {
+                    val wx = i * tileStep
+                    val px = worldToScreen(wx, 0f).x
+                    val tw = tileStep * ppm
+                    // Rippled golden sand dune mounds blended with gilded sandstone tiles
+                    if (abs(i) % 2 == 0) {
+                        drawRoundRect(
+                            color = Color(0xFFE7B64C),
+                            topLeft = Offset(px + 2f, groundY + 1f),
+                            size = Size((tw - 6f).coerceAtLeast(8f), 15f),
+                            cornerRadius = CornerRadius(5f, 5f)
+                        )
+                        drawLine(
+                            color = Color(0xCCFFF19B),
+                            start = Offset(px + 8f, groundY + 3f),
+                            end = Offset(px + tw - 10f, groundY + 3f),
+                            strokeWidth = 2f
+                        )
+                    } else {
+                        drawOval(
+                            color = Color(0xCCFCE38A),
+                            topLeft = Offset(px - 2f, groundY - 3f),
+                            size = Size(tw * 0.92f, 12f)
+                        )
+                    }
+                    // Tiny turquoise palace tile sparkle every 4 tiles
+                    if (abs(i) % 4 == 2 && wx > startX + 0.8f && wx < endX - 0.8f) {
+                        drawCircle(
+                            color = Color(0xBB26C6DA),
+                            radius = 3.5f,
+                            center = Offset(px + tw * 0.5f, groundY + 11f)
+                        )
+                    }
+                    // Ornate golden desert bollard with glowing emerald Damyan serpent-orb lamp every 6 tiles
+                    if (abs(i) % 6 == 3 && wx > startX + 1.0f && wx < endX - 1.0f) {
+                        val lx = px + tw * 0.5f
+                        val lH = ppm * 0.56f
+                        drawRoundRect(
+                            color = Color(0xDDD49A2A),
+                            topLeft = Offset(lx - 6f, groundY - lH),
+                            size = Size(12f, lH),
+                            cornerRadius = CornerRadius(3f, 3f)
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0xAA00E676), Color.Transparent),
+                                center = Offset(lx, groundY - lH - 5f),
+                                radius = 15f
+                            ),
+                            radius = 15f,
+                            center = Offset(lx, groundY - lH - 5f)
+                        )
+                        drawCircle(color = Color(0xFFB9F6CA), radius = 4f, center = Offset(lx, groundY - lH - 5f))
+                    }
+                }
+            }
+            STAGE_ID_RISE_KIRMADA -> {
+                // Stage 10 "Chhota Bheem aur Krishna Rise of Kirmada": Red-sunset lit Dholakpur Village dirt path, dusk grass, wooden fence & glowing torches!
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFFD68652), Color(0xFFA6522C), Color(0xFF682D16)),
+                        startY = groundY - 2f,
+                        endY = groundY + 28f
+                    ),
+                    topLeft = Offset(sx, groundY - 2f),
+                    size = Size(gw, 30f)
+                )
+                // Warm crimson-amber sunset rimmed grass border along back of Dholakpur dirt path
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFFD4882E), Color(0xFF70581D), Color(0xFF362E11)),
+                        startY = groundY - 6f,
+                        endY = groundY + 9f
+                    ),
+                    topLeft = Offset(sx, groundY - 6f),
+                    size = Size(gw, 15f)
+                )
+                // Fiery sunset rim highlight line
+                drawLine(
+                    color = Color(0xCCFFAB70),
+                    start = Offset(sx, groundY - 2f),
+                    end = Offset(ex, groundY - 2f),
+                    strokeWidth = 3f
+                )
+                for (i in firstTile..lastTile) {
+                    val wx = i * tileStep
+                    val px = worldToScreen(wx, 0f).x
+                    val tw = tileStep * ppm
+                    // Sunset-lit dirt road pebbles & wagon rut highlight
+                    drawOval(
+                        color = if (i % 2 == 0) Color(0x77E89C68) else Color(0x667D381C),
+                        topLeft = Offset(px + tw * 0.18f, groundY + 13f + (abs(i) % 2) * 5f),
+                        size = Size(tw * 0.28f, 9f)
+                    )
+                    drawLine(
+                        color = Color(0x55FFCC99),
+                        start = Offset(px + 6f, groundY + 12f),
+                        end = Offset(px + tw * 0.65f, groundY + 12f),
+                        strokeWidth = 2f
+                    )
+                    // Dusk grass tufts & orange-red marigold flowers
+                    if (abs(i) % 2 == 0) {
+                        drawCircle(
+                            color = Color(0xFF966E24),
+                            radius = 5.5f,
+                            center = Offset(px + tw * 0.65f, groundY - 5f)
+                        )
+                    }
+                    if (abs(i) % 3 == 1 && wx > startX + 0.8f && wx < endX - 0.8f) {
+                        drawCircle(
+                            color = if (abs(i) % 2 == 0) Color(0xFFFF7043) else Color(0xFFFFCA28),
+                            radius = 3.5f,
+                            center = Offset(px + tw * 0.34f, groundY - 6f)
+                        )
+                    }
+                    // Dholakpur wooden fence post with glowing amber sunset torch every 5 tiles
+                    if (abs(i) % 5 == 2 && wx > startX + 1.0f && wx < endX - 1.0f) {
+                        val fx = px + tw * 0.5f
+                        val fH = ppm * 0.50f
+                        drawRoundRect(
+                            color = Color(0xEE5C2812),
+                            topLeft = Offset(fx - 5.5f, groundY - fH),
+                            size = Size(11f, fH),
+                            cornerRadius = CornerRadius(3f, 3f)
+                        )
+                        val flicker = 0.88f + 0.14f * sin(worldTime * 9f + i)
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0xAAFF7043), Color.Transparent),
+                                center = Offset(fx, groundY - fH - 5f),
+                                radius = 18f * flicker
+                            ),
+                            radius = 18f * flicker,
+                            center = Offset(fx, groundY - fH - 5f)
+                        )
+                        drawCircle(color = Color(0xFFFFF176), radius = 4f * flicker, center = Offset(fx, groundY - fH - 5f))
+                    }
+                }
+            }
             else -> {
-                // Dholakpur Village (Stage 1 & Stage 3): warm sunlit dirt lane bordered by lush green grass & village pebbles!
+                // Dholakpur Village (Stage 1 & Stage 3): warm sunlit dirt lane bordered by lush green grass, pebbles & wooden fence!
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(Color(0xFFE6BA7A), Color(0xFFC48C4F), Color(0xFF915D2E)),
@@ -886,20 +1244,45 @@ object AdventureRenderer {
                     size = Size(gw, 15f)
                 )
                 for (i in firstTile..lastTile) {
-                    val px = worldToScreen(i * tileStep, 0f).x
+                    val wx = i * tileStep
+                    val px = worldToScreen(wx, 0f).x
                     val tw = tileStep * ppm
-                    // Sunlit village stepping pebbles along the Dholakpur dirt road
+                    // Sunlit village stepping pebbles & wagon rut highlight along the Dholakpur dirt road
                     drawOval(
-                        color = if (i % 2 == 0) Color(0x66D9B282) else Color(0x55A87542),
+                        color = if (i % 2 == 0) Color(0x77D9B282) else Color(0x66A87542),
                         topLeft = Offset(px + tw * 0.18f, groundY + 13f + (abs(i) % 2) * 5f),
-                        size = Size(tw * 0.24f, 8f)
+                        size = Size(tw * 0.28f, 9f)
                     )
-                    // Small cheerful green grass tufts poking along the village edge
+                    drawLine(
+                        color = Color(0x44FFF0CC),
+                        start = Offset(px + 6f, groundY + 12f),
+                        end = Offset(px + tw * 0.65f, groundY + 12f),
+                        strokeWidth = 2f
+                    )
+                    // Small cheerful green grass tufts & wildflowers along the village edge
                     if (abs(i) % 2 == 0) {
                         drawCircle(
                             color = Color(0xFF8EDB39),
                             radius = 5.5f,
                             center = Offset(px + tw * 0.65f, groundY - 5f)
+                        )
+                    }
+                    if (abs(i) % 3 == 1 && wx > startX + 0.8f && wx < endX - 0.8f) {
+                        drawCircle(
+                            color = if (abs(i) % 2 == 0) Color(0xFFFFEE58) else Color(0xFFFF80AB),
+                            radius = 3.5f,
+                            center = Offset(px + tw * 0.34f, groundY - 6f)
+                        )
+                    }
+                    // Rustic wooden Dholakpur fence post every 5 tiles
+                    if (abs(i) % 5 == 2 && wx > startX + 1.0f && wx < endX - 1.0f) {
+                        val fx = px + tw * 0.5f
+                        val fH = ppm * 0.42f
+                        drawRoundRect(
+                            color = Color(0xCC6D4C2D),
+                            topLeft = Offset(fx - 4f, groundY - fH),
+                            size = Size(8f, fH),
+                            cornerRadius = CornerRadius(2f, 2f)
                         )
                     }
                 }
@@ -1507,7 +1890,11 @@ object AdventureRenderer {
         )
 
         // Mystic purple aura for Kirmada (Soul) OR golden skull-axe aura for Kirmada (+ transform burst)!
-        val pivot = Offset(foot.x + motion.offX, foot.y + motion.offY)
+        val isWingedVampire = e.enemyKind == EnemyKind.KIRMADA_VAMPIRE && !e.isKoDown
+        val hoverOffsetY = if (isWingedVampire) -(0.22f + 0.14f * sin(t * 4.2f)) * ppm else 0f
+        val flapScaleX = if (isWingedVampire) 1f + 0.045f * sin(t * 4.2f) else 1f
+        val flapScaleY = if (isWingedVampire) 1f - 0.025f * sin(t * 4.2f) else 1f
+        val pivot = Offset(foot.x + motion.offX, foot.y + motion.offY + hoverOffsetY)
         val drawTopY = (pivot.y - drawH * 0.5f) + ((pivot.y - baseH * 0.15f) - (pivot.y - drawH * 0.5f)) * motion.fallT
         if (e.isBoss && !e.isKoDown) {
             val pulse = 0.85f + 0.15f * sin(t * 7f)
@@ -1518,6 +1905,14 @@ object AdventureRenderer {
                 EnemyKind.KAIFU -> listOf(Color(0x66D32F2F), Color(0x33FFB300), Color.Transparent)
                 EnemyKind.CHEF_LEOPARD, EnemyKind.LEOPARD -> listOf(Color(0x6690CAF9), Color(0x33FFCA28), Color.Transparent)
                 EnemyKind.AGNAMAAN -> listOf(Color(0x70D50000), Color(0x38880E4F), Color.Transparent)
+                EnemyKind.BAD_WITCH -> listOf(Color(0x70C2185B), Color(0x38FFD54F), Color.Transparent)
+                EnemyKind.MAKKHICHOOS -> listOf(Color(0x665C6BC0), Color(0x3390CAF9), Color.Transparent)
+                EnemyKind.ICE_DEVIL -> listOf(Color(0x70FF6D00), Color(0x384FC3F7), Color.Transparent)
+                EnemyKind.SKANDI -> listOf(Color(0x70E53935), Color(0x3826C6DA), Color.Transparent)
+                EnemyKind.KAAL_SAINIK -> listOf(Color(0x6626C6DA), Color(0x331B5E20), Color.Transparent)
+                EnemyKind.DAMYAN -> listOf(Color(0x7500E676), Color(0x3DFFD54F), Color.Transparent)
+                EnemyKind.VAMBIRE_GHOST -> listOf(Color(0x75FF5722), Color(0x3DFFD54F), Color.Transparent)
+                EnemyKind.KIRMADA_VAMPIRE -> listOf(Color(0x80FF1744), Color(0x42FFD54F), Color.Transparent)
                 else -> listOf(Color(0x55FFEA00), Color(0x28FF5E00), Color.Transparent)
             }
             drawCircle(
@@ -1580,6 +1975,14 @@ object AdventureRenderer {
             EnemyKind.LEOPARD -> SpriteRigCatalog.LEOPARD
             EnemyKind.CHEF_LEOPARD -> SpriteRigCatalog.CHEF_LEOPARD
             EnemyKind.AGNAMAAN -> SpriteRigCatalog.AGNAMAAN
+            EnemyKind.MAKKHICHOOS -> SpriteRigCatalog.MAKKHICHOOS
+            EnemyKind.BAD_WITCH -> SpriteRigCatalog.BAD_WITCH
+            EnemyKind.ICE_DEVIL -> SpriteRigCatalog.ICE_DEVIL
+            EnemyKind.KAAL_SAINIK -> SpriteRigCatalog.KAAL_SAINIK
+            EnemyKind.SKANDI -> SpriteRigCatalog.SKANDI
+            EnemyKind.DAMYAN -> SpriteRigCatalog.DAMYAN
+            EnemyKind.VAMBIRE_GHOST -> SpriteRigCatalog.VAMBIRE_GHOST
+            EnemyKind.KIRMADA_VAMPIRE -> SpriteRigCatalog.KIRMADA_VAMPIRE
             EnemyKind.ZOMBIE -> SpriteRigCatalog.ZOMBIE
             EnemyKind.ALIEN_BLUE, EnemyKind.ALIEN_RED -> SpriteRigCatalog.ALIEN_STOCKY
             EnemyKind.ALIEN_GREEN -> SpriteRigCatalog.ALIEN_SLENDER
@@ -1589,14 +1992,16 @@ object AdventureRenderer {
             EnemyKind.KALA_HATH -> SpriteRigCatalog.KALA_HATH
             EnemyKind.DAANAV -> SpriteRigCatalog.DAANAV
         }
-        val useEnemyLegs = !e.isKoDown && (e.move == MoveId.WALK_FWD || e.move == MoveId.JUMP)
+        // Damyan (coiled tail) & Kirmada (Vampire) (giant wings & curling tail) render whole so silhouettes stay unbroken
+        val keepWholeSprite = e.enemyKind == EnemyKind.DAMYAN || e.enemyKind == EnemyKind.KIRMADA_VAMPIRE
+        val useEnemyLegs = !e.isKoDown && !keepWholeSprite && (e.move == MoveId.WALK_FWD || e.move == MoveId.JUMP)
         val isEnemyKick = e.move == MoveId.KICK_1 || e.move == MoveId.KICK_2 || e.move == MoveId.SWEEP || e.move == MoveId.FLYING_KICK
-        val useArticulatedEnemyAttack = !e.isKoDown && e.move.isAttack && isStance
+        val useArticulatedEnemyAttack = !e.isKoDown && !keepWholeSprite && e.move.isAttack && isStance
         val enemyAtkEnd = if (e.isBoss) 0.34f else if (e.enemyKind.isAlien()) 0.58f else 0.66f
         withTransform({
             translate(left = pivot.x, top = drawTopY)
             rotate(degrees = motion.rotDeg, pivot = rotPivot)
-            scale(scaleX = flip * motion.scaleX, scaleY = motion.scaleY, pivot = Offset(0f, drawH * 0.5f))
+            scale(scaleX = flip * motion.scaleX * flapScaleX, scaleY = motion.scaleY * flapScaleY, pivot = Offset(0f, drawH * 0.5f))
         }) {
             when {
                 useEnemyLegs -> drawArticulatedLegsSprite(
@@ -1687,6 +2092,20 @@ object AdventureRenderer {
                     radius = baseH * (0.14f + 0.24f * cp),
                     center = Offset(tipX, tipY)
                 )
+            } else if (e.isBoss && e.enemyKind == EnemyKind.DAMYAN && e.moveTime in 0.02f..0.28f) {
+                // Emerald-green crystal staff charge flare before Damyan fires his green laser!
+                val cp = (e.moveTime / 0.22f).coerceIn(0f, 1f)
+                val tipX = pivot.x + e.facing * baseH * 0.30f
+                val tipY = pivot.y - baseH * 0.818f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.White, Color(0xFF00E676), Color(0x0000B248)),
+                        center = Offset(tipX, tipY),
+                        radius = baseH * (0.15f + 0.26f * cp)
+                    ),
+                    radius = baseH * (0.15f + 0.26f * cp),
+                    center = Offset(tipX, tipY)
+                )
             } else if (e.isBoss && e.enemyKind == EnemyKind.KIRMADA && e.moveTime in 0.02f..0.28f) {
                 val cp = (e.moveTime / 0.22f).coerceIn(0f, 1f)
                 val tipX = pivot.x + e.facing * baseH * 0.85f
@@ -1725,12 +2144,58 @@ object AdventureRenderer {
                         cap = StrokeCap.Round
                     )
                 }
-            } else if (e.isBoss && (e.enemyKind == EnemyKind.BLACK_PANTHER || e.enemyKind == EnemyKind.KALA_HATH || e.enemyKind == EnemyKind.KAIFU || e.enemyKind == EnemyKind.MASKED_SOLDIER) && e.moveTime in 0.06f..0.34f) {
+            } else if (e.isBoss && e.enemyKind == EnemyKind.ICE_DEVIL && e.moveTime in 0.06f..0.36f) {
+                // Multi-weapon fiery molten-orange & gold slash arcs from Ice Devil's 6 blazing weapons!
+                val alpha = (1f - (e.moveTime - 0.06f) / 0.30f).coerceIn(0.2f, 1f)
+                val startAng = if (e.facing > 0f) -76f else 104f
+                for (arcIdx in 0..2) {
+                    val expand = arcIdx * baseH * 0.09f
+                    val col = when (arcIdx) {
+                        0 -> Color(0xFFFF3D00) // Fiery crimson-orange
+                        1 -> Color(0xFFFFAB00) // Molten gold
+                        else -> Color(0xFFFFF59D) // White-hot edge
+                    }
+                    drawArc(
+                        color = col.copy(alpha = alpha),
+                        startAngle = startAng + arcIdx * 10f,
+                        sweepAngle = 148f - arcIdx * 18f,
+                        useCenter = false,
+                        topLeft = Offset(pivot.x - baseH * 0.62f - expand * 0.5f, pivot.y - baseH * 0.96f - expand * 0.35f),
+                        size = Size(baseH * 1.24f + expand, baseH * 0.92f + expand * 0.6f),
+                        style = Stroke(width = (13f - arcIdx * 3f) * alpha + 2f, cap = StrokeCap.Round)
+                    )
+                }
+            } else if (e.isBoss && e.enemyKind == EnemyKind.KIRMADA_VAMPIRE && e.moveTime in 0.06f..0.36f) {
+                // Triple crimson & golden-fire vampire wing-claw slash arcs!
+                val alpha = (1f - (e.moveTime - 0.06f) / 0.30f).coerceIn(0.2f, 1f)
+                val startAng = if (e.facing > 0f) -78f else 102f
+                for (arcIdx in 0..2) {
+                    val expand = arcIdx * baseH * 0.095f
+                    val col = when (arcIdx) {
+                        0 -> Color(0xFFFF1744) // Deep crimson blood flare
+                        1 -> Color(0xFFFF9100) // Sunset fire-orange edge
+                        else -> Color(0xFFFFF59D) // White-gold highlight
+                    }
+                    drawArc(
+                        color = col.copy(alpha = alpha),
+                        startAngle = startAng + arcIdx * 9f,
+                        sweepAngle = 152f - arcIdx * 16f,
+                        useCenter = false,
+                        topLeft = Offset(pivot.x - baseH * 0.66f - expand * 0.5f, pivot.y - baseH * 0.98f - expand * 0.35f),
+                        size = Size(baseH * 1.32f + expand, baseH * 0.94f + expand * 0.6f),
+                        style = Stroke(width = (14f - arcIdx * 3f) * alpha + 2f, cap = StrokeCap.Round)
+                    )
+                }
+            } else if (e.isBoss && (e.enemyKind == EnemyKind.BLACK_PANTHER || e.enemyKind == EnemyKind.KALA_HATH || e.enemyKind == EnemyKind.KAIFU || e.enemyKind == EnemyKind.MASKED_SOLDIER || e.enemyKind == EnemyKind.BAD_WITCH || e.enemyKind == EnemyKind.MAKKHICHOOS || e.enemyKind == EnemyKind.SKANDI || e.enemyKind == EnemyKind.KAAL_SAINIK || e.enemyKind == EnemyKind.VAMBIRE_GHOST) && e.moveTime in 0.06f..0.34f) {
                 val alpha = (1f - (e.moveTime - 0.06f) / 0.28f).coerceIn(0.2f, 1f)
                 val arcCol = when (e.enemyKind) {
                     EnemyKind.BLACK_PANTHER -> Color(0xFFE040FB)
                     EnemyKind.KAIFU -> Color(0xFFFF3D00)
                     EnemyKind.MASKED_SOLDIER -> Color(0xFFFFB74D)
+                    EnemyKind.BAD_WITCH -> Color(0xFFFFD54F) // Golden cobra staff strike
+                    EnemyKind.MAKKHICHOOS -> Color(0xFFB3E5FC) // Frosty steel axe chop
+                    EnemyKind.SKANDI, EnemyKind.KAAL_SAINIK -> Color(0xFF26C6DA) // Glowing cyan serpent orb staff
+                    EnemyKind.VAMBIRE_GHOST -> Color(0xFFFF7043) // Fiery crimson-steel halberd cleave
                     else -> Color(0xFFFF5E42)
                 }
                 drawArc(
@@ -1771,6 +2236,10 @@ object AdventureRenderer {
                     EnemyKind.MASKED_SOLDIER -> Color(0xEEFFB74D)
                     EnemyKind.LEOPARD -> Color(0xEEB3E5FC)
                     EnemyKind.CHEF_LEOPARD -> Color(0xEEFFE082)
+                    EnemyKind.MAKKHICHOOS -> Color(0xEEE1F5FE) // Double-headed steel battle axe arc
+                    EnemyKind.BAD_WITCH -> Color(0xEEFFD54F) // Golden cobra staff sweep arc
+                    EnemyKind.KAAL_SAINIK, EnemyKind.SKANDI -> Color(0xEE26C6DA) // Cyan serpent orb staff arc
+                    EnemyKind.VAMBIRE_GHOST -> Color(0xEEFF8A65) // Serrated halberd slash arc
                     else -> Color(0xEEFFF5D1)
                 }
                 drawArc(

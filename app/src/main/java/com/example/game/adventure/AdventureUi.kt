@@ -489,6 +489,9 @@ fun AdventureStageSelectOverlay(
                             STAGE_ID_MAYANAGARI -> Color(0xFFE040FB)
                             STAGE_ID_SHAOLIN -> Color(0xFFFFB74D)
                             STAGE_ID_KATHMANDU -> Color(0xFF90CAF9)
+                            STAGE_ID_HANUMAN -> Color(0xFF69F0AE)
+                            STAGE_ID_DAMYAN -> Color(0xFFFFCA28)
+                            STAGE_ID_RISE_KIRMADA -> Color(0xFFFF7043)
                             else -> Color(0xFFFFD84D)
                         }
                         StageCarouselCard(
@@ -809,22 +812,37 @@ fun AdventureLevelSelectOverlay(
                     val isMayanagariStage = hud.stageId == STAGE_ID_MAYANAGARI
                     val isShaolinStage = hud.stageId == STAGE_ID_SHAOLIN
                     val isKathmanduStage = hud.stageId == STAGE_ID_KATHMANDU
+                    val isHanumanStage = hud.stageId == STAGE_ID_HANUMAN
+                    val isDamyanStage = hud.stageId == STAGE_ID_DAMYAN
+                    val isRiseKirmadaStage = hud.stageId == STAGE_ID_RISE_KIRMADA
                     val isKytoBoss = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.KYTO }
                     val isPetraBoss = chosenDef.isBossLevel && isPetraStage
                     val isShaolinBoss = chosenDef.isBossLevel && isShaolinStage
                     val isKathmanduBoss = chosenDef.isBossLevel && isKathmanduStage
+                    val isHanumanBoss = chosenDef.isBossLevel && isHanumanStage
+                    val isDamyanBoss = chosenDef.isBossLevel && isDamyanStage
+                    val isRiseKirmadaBoss = chosenDef.isBossLevel && isRiseKirmadaStage
                     val isDualMayanagariBoss = isMayanagariStage && chosenDef.isBossLevel
-                    val isSoulBoss = !isAlienStage && !isPetraStage && !isMayanagariStage && !isShaolinStage && !isKathmanduStage && chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.KIRMADA_SOUL }
+                    val isSoulBoss = !isAlienStage && !isPetraStage && !isMayanagariStage && !isShaolinStage && !isKathmanduStage && !isHanumanStage && !isDamyanStage && !isRiseKirmadaStage && chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.KIRMADA_SOUL }
                     val isKalaHathBoss = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.KALA_HATH }
                     val isKaifuBoss = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.KAIFU }
                     val isAgnamaanBoss = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.AGNAMAAN }
+                    val isIceDevilBoss = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.ICE_DEVIL }
+                    val isDamyanSerpentBoss = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.DAMYAN }
+                    val isKirmadaVampireBoss = chosenDef.enemySpawns.any { it.enemyKind == EnemyKind.KIRMADA_VAMPIRE }
                     OutlinedArcadeText(
                         text = when {
                             isDualMayanagariBoss -> "LVL 20 • DUAL BOSS: MAYANDRI & KIRMADA"
+                            isKirmadaVampireBoss -> "LVL 20 • FINAL BOSS: KIRMADA (VAMPIRE)"
+                            isDamyanSerpentBoss -> "LVL 20 • FINAL BOSS: DAMYAN"
+                            isIceDevilBoss -> "LVL 20 • FINAL BOSS: ICE DEVIL"
                             isAgnamaanBoss -> "LVL 20 • FINAL BOSS: AGNAMAAN"
                             isKaifuBoss -> "LVL 20 • FINAL BOSS: KAIFU"
                             isKalaHathBoss -> "LVL 20 • FINAL BOSS: KALA HATH"
                             isKytoBoss -> "LVL 20 • FINAL BOSS: KYTO"
+                            isDamyanBoss -> "LVL 20 • FINAL BOSS: SKANDI"
+                            isRiseKirmadaBoss -> "LVL 20 • FINAL BOSS: VAMBIRE GHOST"
+                            isHanumanBoss -> "LVL 20 • FINAL BOSS: BAD WITCH"
                             isKathmanduBoss -> "LVL 20 • FINAL BOSS: KATHMANDU BOSS"
                             isPetraBoss -> "LVL 20 • FINAL BOSS: PETRA BOSS ARENA"
                             isShaolinBoss -> "LVL 20 • FINAL BOSS: SHAOLIN BOSS ARENA"
@@ -835,9 +853,15 @@ fun AdventureLevelSelectOverlay(
                         fontSize = 15.sp,
                         fillColor = when {
                             isDualMayanagariBoss -> Color(0xFFF3B5FF)
+                            isKirmadaVampireBoss -> Color(0xFFFF5252)
+                            isDamyanSerpentBoss -> Color(0xFF69F0AE)
+                            isIceDevilBoss -> Color(0xFFFFAB40)
                             isAgnamaanBoss -> Color(0xFFFF8A80)
                             isKaifuBoss -> Color(0xFFFF8A65)
                             isKytoBoss -> Color(0xFFB9F6CA)
+                            isDamyanBoss -> Color(0xFFFFD54F)
+                            isRiseKirmadaBoss -> Color(0xFFFFAB91)
+                            isHanumanBoss -> Color(0xFFF8BBD0)
                             isKathmanduBoss -> Color(0xFFBBDEFB)
                             isPetraBoss || isShaolinBoss -> Color(0xFFFFE0B2)
                             isSoulBoss -> Color(0xFFE1BEE7)
@@ -852,9 +876,22 @@ fun AdventureLevelSelectOverlay(
                     val hasMaskedSoldiers = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.MASKED_SOLDIER }
                     val hasLeopards = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.LEOPARD }
                     val hasChefLeopards = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.CHEF_LEOPARD }
+                    val hasMakkhichoos = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.MAKKHICHOOS }
+                    val hasBadWitch = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.BAD_WITCH }
+                    val hasKaalSainik = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.KAAL_SAINIK }
+                    val hasSkandi = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.SKANDI }
+                    val hasVambireGhosts = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.VAMBIRE_GHOST }
                     val hasZombies = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.ZOMBIE }
                     val hasDaanavs = chosenDef.enemySpawns.any { !it.isBoss && it.enemyKind == EnemyKind.DAANAV }
                     val enemyPlural = when {
+                        hasVambireGhosts && hasZombies && hasDaanavs -> "Danavs, Zombies & Vambire Ghosts"
+                        hasVambireGhosts -> "Vambire Ghosts"
+                        hasKaalSainik && hasSkandi -> "Kaal Sainik & Skandi"
+                        hasSkandi -> "Skandi"
+                        hasKaalSainik -> "Kaal Sainik"
+                        hasMakkhichoos && hasBadWitch -> "Makkhichoos & Bad Witches"
+                        hasBadWitch -> "Bad Witches"
+                        hasMakkhichoos -> "Makkhichoos"
                         hasLeopards && hasChefLeopards -> "Leopards & Chef Leopards"
                         hasChefLeopards -> "Chef Leopards"
                         hasLeopards -> "Leopards"
@@ -872,10 +909,16 @@ fun AdventureLevelSelectOverlay(
                     Text(
                         text = when {
                             isDualMayanagariBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Mayandri (500 HP) & Kirmada (500 HP)"
+                            isKirmadaVampireBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kirmada (Vampire) (9 ft • 500 HP • Winged Demon)"
+                            isDamyanSerpentBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Damyan (9 ft • 500 HP • Green Laser)"
+                            isIceDevilBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Ice Devil (8 ft • 500 HP • 6 Weapons)"
                             isAgnamaanBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Agnamaan (500 HP • Claws)"
                             isKaifuBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kaifu (500 HP • Punch & Kick)"
                             isKalaHathBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kala Hath (500 HP • Sword & Fists)"
                             isKytoBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kyto (500 HP • Triple Gun)"
+                            isDamyanBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Skandi (500 HP • Serpent Staff)"
+                            isRiseKirmadaBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Vambire Ghost (500 HP)"
+                            isHanumanBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Bad Witch (500 HP • Cobra Staff)"
                             isKathmanduBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Kathmandu Boss (500 HP)"
                             isPetraBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Petra Boss Arena (500 HP)"
                             isShaolinBoss -> "${chosenDef.lengthX.toInt()}m Run • $chosenEnemyCount $enemyPlural + Shaolin Boss Arena (500 HP)"
@@ -1044,6 +1087,12 @@ private fun ProgressiveLevelTile(
                         hasMayandri && hasKirmada -> "DUAL BOSS"
                         hasMayandri -> "MAYANDRI"
                         lvl.enemySpawns.any { it.enemyKind == EnemyKind.AGNAMAAN } -> "AGNAMAAN"
+                        lvl.enemySpawns.any { it.enemyKind == EnemyKind.ICE_DEVIL } -> "ICE DEVIL"
+                        lvl.enemySpawns.any { it.enemyKind == EnemyKind.DAMYAN } -> "DAMYAN"
+                        lvl.enemySpawns.any { it.enemyKind == EnemyKind.KIRMADA_VAMPIRE } -> "VAMPIRE"
+                        lvl.enemySpawns.any { it.isBoss && it.enemyKind == EnemyKind.VAMBIRE_GHOST } -> "VAMBIRE"
+                        lvl.enemySpawns.any { it.isBoss && it.enemyKind == EnemyKind.SKANDI } -> "SKANDI"
+                        lvl.enemySpawns.any { it.isBoss && it.enemyKind == EnemyKind.BAD_WITCH } -> "BAD WITCH"
                         lvl.enemySpawns.any { it.enemyKind == EnemyKind.KAIFU } -> "KAIFU"
                         lvl.enemySpawns.any { it.enemyKind == EnemyKind.KALA_HATH } -> "KALA HATH"
                         lvl.enemySpawns.firstOrNull { it.isBoss }?.name == "KATHMANDU BOSS" -> "NEPAL BOSS"
@@ -1474,6 +1523,30 @@ private fun CharacterModalContent(
                 }
                 item {
                     RosterChip("AGNAMAAN", "6.5ft • 500HP • Claws", R.drawable.sprite_agnamaan_stance, Color(0xFFD50000), Modifier.width(118.dp))
+                }
+                item {
+                    RosterChip("MAKKHICHOOS", "3 ft • 100HP • 20W", R.drawable.sprite_makkhichoos_stance, Color(0xFF5C6BC0), Modifier.width(118.dp))
+                }
+                item {
+                    RosterChip("BAD WITCH", "5 ft • 100HP • 20W", R.drawable.sprite_bad_witch_stance, Color(0xFFC2185B), Modifier.width(114.dp))
+                }
+                item {
+                    RosterChip("ICE DEVIL", "8 ft • 500HP • 6 Wpn", R.drawable.sprite_ice_devil_stance, Color(0xFFFF6D00), Modifier.width(118.dp))
+                }
+                item {
+                    RosterChip("KAAL SAINIK", "5 ft • 100HP • 20W", R.drawable.sprite_kaal_sainik_stance, Color(0xFF26C6DA), Modifier.width(118.dp))
+                }
+                item {
+                    RosterChip("SKANDI", "5 ft • 100HP • 20W", R.drawable.sprite_skandi_stance, Color(0xFFE53935), Modifier.width(114.dp))
+                }
+                item {
+                    RosterChip("DAMYAN", "9 ft • 500HP • Laser", R.drawable.sprite_damyan_stance, Color(0xFF00E676), Modifier.width(118.dp))
+                }
+                item {
+                    RosterChip("VAMBIRE GHOST", "5 ft • 100HP • 20W", R.drawable.sprite_vambire_ghost_stance, Color(0xFFFF7043), Modifier.width(120.dp))
+                }
+                item {
+                    RosterChip("KIRMADA VAMPIRE", "9 ft • 500HP • Wings", R.drawable.sprite_kirmada_vampire_stance, Color(0xFFFF1744), Modifier.width(128.dp))
                 }
                 item {
                     RosterChip("KIRMADA SOUL", "6.5ft • 500HP • 50D", R.drawable.sprite_kirmada_soul_stance, Color(0xFFCE93D8), Modifier.width(114.dp))

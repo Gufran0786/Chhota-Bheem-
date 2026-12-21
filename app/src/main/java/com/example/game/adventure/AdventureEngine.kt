@@ -202,6 +202,9 @@ class AdventureEngine(
             STAGE_ID_MAYANAGARI -> 0xFFFF9CE8
             STAGE_ID_SHAOLIN -> 0xFFFFCBD4
             STAGE_ID_KATHMANDU -> 0xFFEAF6FF
+            STAGE_ID_HANUMAN -> 0xFFE0FFF2
+            STAGE_ID_DAMYAN -> 0xFFFFDF88
+            STAGE_ID_RISE_KIRMADA -> 0xFFFFB48A
             else -> 0xFFFFF3CC
         }
         repeat(24) {
@@ -498,6 +501,22 @@ class AdventureEngine(
                     Triple(sp.bodyScaleOverride ?: CHEF_LEOPARD_BODY_SCALE, CHEF_LEOPARD_STANCE_BODY_FRACTION, if (sp.isBoss) KATHMANDU_BOSS_HIT_DMG else CHEF_LEOPARD_HIT_DMG)
                 EnemyKind.AGNAMAAN ->
                     Triple(sp.bodyScaleOverride ?: AGNAMAAN_BODY_SCALE, AGNAMAAN_STANCE_BODY_FRACTION, AGNAMAAN_HIT_DMG)
+                EnemyKind.MAKKHICHOOS ->
+                    Triple(sp.bodyScaleOverride ?: MAKKHICHOOS_BODY_SCALE, MAKKHICHOOS_STANCE_BODY_FRACTION, if (sp.isBoss) HANUMAN_BOSS_HIT_DMG else MAKKHICHOOS_HIT_DMG)
+                EnemyKind.BAD_WITCH ->
+                    Triple(sp.bodyScaleOverride ?: BAD_WITCH_BODY_SCALE, BAD_WITCH_STANCE_BODY_FRACTION, if (sp.isBoss) HANUMAN_BOSS_HIT_DMG else BAD_WITCH_HIT_DMG)
+                EnemyKind.ICE_DEVIL ->
+                    Triple(sp.bodyScaleOverride ?: ICE_DEVIL_BODY_SCALE, ICE_DEVIL_STANCE_BODY_FRACTION, ICE_DEVIL_HIT_DMG)
+                EnemyKind.KAAL_SAINIK ->
+                    Triple(sp.bodyScaleOverride ?: KAAL_SAINIK_BODY_SCALE, KAAL_SAINIK_STANCE_BODY_FRACTION, if (sp.isBoss) DAMYAN_BOSS_HIT_DMG else KAAL_SAINIK_HIT_DMG)
+                EnemyKind.SKANDI ->
+                    Triple(sp.bodyScaleOverride ?: SKANDI_BODY_SCALE, SKANDI_STANCE_BODY_FRACTION, if (sp.isBoss) DAMYAN_BOSS_HIT_DMG else SKANDI_HIT_DMG)
+                EnemyKind.DAMYAN ->
+                    Triple(sp.bodyScaleOverride ?: DAMYAN_BODY_SCALE, DAMYAN_STANCE_BODY_FRACTION, DAMYAN_LASER_DMG)
+                EnemyKind.VAMBIRE_GHOST ->
+                    Triple(sp.bodyScaleOverride ?: VAMBIRE_GHOST_BODY_SCALE, VAMBIRE_GHOST_STANCE_BODY_FRACTION, if (sp.isBoss) RISE_KIRMADA_BOSS_HIT_DMG else VAMBIRE_GHOST_HIT_DMG)
+                EnemyKind.KIRMADA_VAMPIRE ->
+                    Triple(sp.bodyScaleOverride ?: KIRMADA_VAMPIRE_BODY_SCALE, KIRMADA_VAMPIRE_STANCE_BODY_FRACTION, KIRMADA_VAMPIRE_HIT_DMG)
                 EnemyKind.DAANAV -> Triple(DAANAV_BODY_SCALE, DAANAV_STANCE_BODY_FRACTION, DAANAV_WEAPON_DMG)
             }
             enemies.add(
@@ -1277,12 +1296,14 @@ class AdventureEngine(
             e.enemyKind == EnemyKind.BLACK_PANTHER ||
             e.enemyKind == EnemyKind.KAIFU ||
             e.enemyKind == EnemyKind.AGNAMAAN ||
-            (e.isBoss && e.enemyKind == EnemyKind.MASKED_SOLDIER)
+            e.enemyKind == EnemyKind.ICE_DEVIL ||
+            e.enemyKind == EnemyKind.KIRMADA_VAMPIRE ||
+            (e.isBoss && (e.enemyKind == EnemyKind.MASKED_SOLDIER || e.enemyKind == EnemyKind.BAD_WITCH || e.enemyKind == EnemyKind.MAKKHICHOOS || e.enemyKind == EnemyKind.SKANDI || e.enemyKind == EnemyKind.KAAL_SAINIK || e.enemyKind == EnemyKind.VAMBIRE_GHOST))
         val attackRange = when {
             isMeleeBoss -> 2.85f
             e.isBoss -> 8.4f
             e.enemyKind.isAlien() -> 6.6f
-            e.enemyKind == EnemyKind.MASKED_SOLDIER -> 2.85f
+            e.enemyKind == EnemyKind.MASKED_SOLDIER || e.enemyKind == EnemyKind.VAMBIRE_GHOST -> 2.85f
             else -> 2.45f
         }
 
@@ -1394,12 +1415,65 @@ class AdventureEngine(
                             shakeMag = max(shakeMag, 7.5f)
                             sound.play(SoundEngine.Sfx.SHADOW_DASH, 0.80f)
                         }
-                    } else if (e.enemyKind == EnemyKind.BLACK_PANTHER || e.enemyKind == EnemyKind.KALA_HATH || e.enemyKind == EnemyKind.KAIFU || e.enemyKind == EnemyKind.AGNAMAAN || e.enemyKind == EnemyKind.MASKED_SOLDIER) {
+                    } else if (e.enemyKind == EnemyKind.BLACK_PANTHER || e.enemyKind == EnemyKind.KALA_HATH || e.enemyKind == EnemyKind.KAIFU || e.enemyKind == EnemyKind.AGNAMAAN || e.enemyKind == EnemyKind.ICE_DEVIL || e.enemyKind == EnemyKind.KIRMADA_VAMPIRE || e.enemyKind == EnemyKind.MASKED_SOLDIER || e.enemyKind == EnemyKind.BAD_WITCH || e.enemyKind == EnemyKind.MAKKHICHOOS || e.enemyKind == EnemyKind.SKANDI || e.enemyKind == EnemyKind.KAAL_SAINIK || e.enemyKind == EnemyKind.VAMBIRE_GHOST) {
                         // Black Panther claw leap, Kala Hath sword/fist, Kaifu Ninja, & Agnamaan ferocious claw strikes!
                         if (!e.attackHitDone && e.moveTime >= bossWindup && e.moveTime <= 0.30f) {
                             val inFrontOrClose = dx * e.facing >= -0.55f
                             if (inFrontOrClose && dist <= 3.15f && abs(py - e.y) <= 1.95f) {
                                 e.attackHitDone = true
+                                applyDamageToPlayer(e.weaponDamage, knockDir = e.facing, fromSpike = false)
+                            }
+                        }
+                    } else if (e.enemyKind == EnemyKind.DAMYAN) {
+                        // Damyan (9 ft) fires a target-locked blazing GREEN LASER BEAM from the crystal staff in his hand!
+                        if (!e.attackHitDone && e.moveTime >= bossWindup) {
+                            e.attackHitDone = true
+                            val bossBaseH = 2.15f * e.bodyScale
+                            val originX = e.x + e.facing * (bossBaseH * 0.30f)
+                            val originY = e.y + bossBaseH * 0.818f
+                            val playerMidY = if (pMove == MoveId.CROUCH) py + 0.48f else py + 0.88f
+
+                            val closeRange = abs(px - e.x) <= bossBaseH * 0.90f && abs(py - e.y) <= 2.6f
+                            val aimDx = (px - originX).let { raw ->
+                                if (e.facing > 0f) raw.coerceAtLeast(0.8f) else raw.coerceAtMost(-0.8f)
+                            }
+                            val aimDy = (playerMidY - originY)
+                            val rayLen = kotlin.math.sqrt(aimDx * aimDx + aimDy * aimDy).coerceAtLeast(0.01f)
+                            val dirX = aimDx / rayLen
+                            val dirY = aimDy / rayLen
+                            val beamReach = (rayLen + 1.5f).coerceIn(2.6f, 11.0f)
+                            val endX = originX + dirX * beamReach
+                            val endY = (originY + dirY * beamReach).coerceAtLeast(0.18f)
+
+                            laserBeams.add(
+                                LaserBeamEffect(
+                                    originX = originX,
+                                    originY = originY,
+                                    endX = endX,
+                                    endY = endY,
+                                    life = 0.38f,
+                                    maxLife = 0.38f,
+                                    facing = e.facing,
+                                    colorHex = 0xFF00E676,
+                                    outerColorHex = 0xAA00B248,
+                                    sparkColorHex = 0xFFB9F6CA
+                                )
+                            )
+                            spawnSparks(originX, originY, 18, 0xFF00E676, heavy = true)
+                            shockwaves.add(ShockwaveRing(originX, originY, 0f, 0.28f, 1.25f, 0xFF00E676))
+                            spawnCallout(originX, originY + 0.52f, "GREEN LASER!", 0xFF69F0AE, 1.04f)
+                            shakeMag = max(shakeMag, 9.5f)
+                            sound.play(SoundEngine.Sfx.SHADOW_DASH, 0.86f)
+
+                            val segX = endX - originX
+                            val segY = endY - originY
+                            val segLenSq = (segX * segX + segY * segY).coerceAtLeast(0.0001f)
+                            val tProj = (((px - originX) * segX + (playerMidY - originY) * segY) / segLenSq).coerceIn(0f, 1f)
+                            val closestX = originX + segX * tProj
+                            val closestY = originY + segY * tProj
+                            val distToBeam = kotlin.math.hypot(px - closestX, playerMidY - closestY)
+                            if (closeRange || distToBeam <= 0.98f) {
+                                spawnSparks(px, playerMidY, 16, 0xFF00E676, heavy = true)
                                 applyDamageToPlayer(e.weaponDamage, knockDir = e.facing, fromSpike = false)
                             }
                         }
@@ -1562,6 +1636,28 @@ class AdventureEngine(
                                     1 -> MoveId.PUNCH_2     // Cross claw rake
                                     else -> MoveId.PUNCH_1  // Lead claw slash
                                 }
+                            e.enemyKind == EnemyKind.MAKKHICHOOS ->
+                                if (rng.nextFloat() < 0.7f) MoveId.HEAVY_SLASH else MoveId.PUNCH_1 // Double-headed battle axe chop
+                            e.enemyKind == EnemyKind.BAD_WITCH ->
+                                if (rng.nextFloat() < 0.65f) MoveId.HEAVY_SLASH else MoveId.PUNCH_2 // Cobra staff sweep
+                            e.enemyKind == EnemyKind.ICE_DEVIL ->
+                                when (rng.nextInt(3)) {
+                                    0 -> MoveId.HEAVY_SLASH // Six-weapon fiery cleave
+                                    1 -> MoveId.PUNCH_2     // Fiery mace/axe slam
+                                    else -> MoveId.PUNCH_1  // Spear/trident thrust
+                                }
+                            e.enemyKind == EnemyKind.KAAL_SAINIK ->
+                                if (rng.nextFloat() < 0.65f) MoveId.HEAVY_SLASH else MoveId.PUNCH_1 // Cobra staff strike
+                            e.enemyKind == EnemyKind.SKANDI ->
+                                if (rng.nextFloat() < 0.70f) MoveId.HEAVY_SLASH else MoveId.PUNCH_2 // Serpent orb staff sweep
+                            e.enemyKind == EnemyKind.VAMBIRE_GHOST ->
+                                if (rng.nextFloat() < 0.70f) MoveId.HEAVY_SLASH else MoveId.PUNCH_1 // Serrated halberd strike
+                            e.enemyKind == EnemyKind.KIRMADA_VAMPIRE ->
+                                when (rng.nextInt(3)) {
+                                    0 -> MoveId.HEAVY_SLASH // Vampire winged slam
+                                    1 -> MoveId.PUNCH_2     // Swoop cross claw
+                                    else -> MoveId.PUNCH_1  // Demon fang strike
+                                }
                             rng.nextFloat() < 0.42f -> if (rng.nextBoolean()) MoveId.KICK_1 else MoveId.KICK_2
                             else -> if (rng.nextBoolean()) MoveId.PUNCH_2 else MoveId.PUNCH_1
                         }
@@ -1576,6 +1672,7 @@ class AdventureEngine(
                             e.enemyKind == EnemyKind.BLACK_PANTHER -> 5.4f
                             e.enemyKind == EnemyKind.AGNAMAAN -> 4.7f
                             e.enemyKind == EnemyKind.KAIFU -> 4.6f
+                            e.enemyKind == EnemyKind.ICE_DEVIL -> 4.3f
                             e.isBoss -> 3.9f
                             else -> 2.75f
                         }

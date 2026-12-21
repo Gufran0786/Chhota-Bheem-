@@ -308,6 +308,9 @@ class CombatEngine(
             ArenaId.MAYANAGARI -> 0xFFFF9AE6
             ArenaId.SHAOLIN -> 0xFFFFCCD5
             ArenaId.KATHMANDU -> 0xFFEAF6FF
+            ArenaId.HANUMAN -> 0xFFE0FFF2
+            ArenaId.DAMYAN -> 0xFFFFDF88
+            ArenaId.RISE_KIRMADA -> 0xFFFFB48A
         }
         repeat(24) {
             ambientPetals.add(

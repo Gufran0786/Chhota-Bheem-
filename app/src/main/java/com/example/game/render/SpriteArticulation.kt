@@ -356,6 +356,96 @@ object SpriteRigCatalog {
         hipOffsetX = 0.16f
     )
 
+    val MAKKHICHOOS = SpriteLegRig(
+        hipYFraction = 0.79f,
+        legSplitXFraction = 0.52f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 18f,
+        liftFraction = 0.075f,
+        upperOverlapY = 0.05f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.14f
+    )
+
+    val BAD_WITCH = SpriteLegRig(
+        hipYFraction = 0.68f,
+        legSplitXFraction = 0.44f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 20f,
+        liftFraction = 0.08f,
+        upperOverlapY = 0.05f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.12f
+    )
+
+    val ICE_DEVIL = SpriteLegRig(
+        hipYFraction = 0.72f,
+        legSplitXFraction = 0.50f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 18f,
+        liftFraction = 0.075f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.16f
+    )
+
+    val KAAL_SAINIK = SpriteLegRig(
+        hipYFraction = 0.78f,
+        legSplitXFraction = 0.54f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 16f,
+        liftFraction = 0.065f,
+        upperOverlapY = 0.05f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.12f
+    )
+
+    val SKANDI = SpriteLegRig(
+        hipYFraction = 0.78f,
+        legSplitXFraction = 0.50f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 15f,
+        liftFraction = 0.06f,
+        upperOverlapY = 0.05f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.12f
+    )
+
+    val DAMYAN = SpriteLegRig(
+        hipYFraction = 0.76f,
+        legSplitXFraction = 0.50f,
+        // Keeps Damyan's golden cobra-crystal staff rigidly unbroken
+        upperKeepLeftXFraction = 0.24f,
+        strideDeg = 4f,
+        liftFraction = 0.01f,
+        upperOverlapY = 0.08f,
+        legOverlapX = 0.12f,
+        hipOffsetX = 0.08f
+    )
+
+    val VAMBIRE_GHOST = SpriteLegRig(
+        hipYFraction = 0.72f,
+        legSplitXFraction = 0.56f,
+        // Keeps Vambire Ghost's serrated halberd polearm shaft unbroken while both boots stride
+        upperKeepLeftXFraction = 0.28f,
+        strideDeg = 20f,
+        liftFraction = 0.085f,
+        upperOverlapY = 0.055f,
+        legOverlapX = 0.04f,
+        hipOffsetX = 0.14f
+    )
+
+    val KIRMADA_VAMPIRE = SpriteLegRig(
+        hipYFraction = 0.76f,
+        legSplitXFraction = 0.50f,
+        upperKeepLeftXFraction = 0f,
+        strideDeg = 4f,
+        liftFraction = 0.01f,
+        upperOverlapY = 0.08f,
+        legOverlapX = 0.12f,
+        hipOffsetX = 0.10f
+    )
+
     val DEFAULT = SpriteLegRig(
         hipYFraction = 0.58f,
         legSplitXFraction = 0.50f,
@@ -395,6 +485,14 @@ object SpriteRigCatalog {
         R.drawable.sprite_leopard_stance -> LEOPARD
         R.drawable.sprite_chef_leopard_stance -> CHEF_LEOPARD
         R.drawable.sprite_agnamaan_stance -> AGNAMAAN
+        R.drawable.sprite_makkhichoos_stance -> MAKKHICHOOS
+        R.drawable.sprite_bad_witch_stance -> BAD_WITCH
+        R.drawable.sprite_ice_devil_stance -> ICE_DEVIL
+        R.drawable.sprite_kaal_sainik_stance -> KAAL_SAINIK
+        R.drawable.sprite_skandi_stance -> SKANDI
+        R.drawable.sprite_damyan_stance -> DAMYAN
+        R.drawable.sprite_vambire_ghost_stance -> VAMBIRE_GHOST
+        R.drawable.sprite_kirmada_vampire_stance -> KIRMADA_VAMPIRE
         R.drawable.sprite_kirmada_stance -> KIRMADA
         R.drawable.sprite_rival_stance -> RIVAL
         else -> DEFAULT

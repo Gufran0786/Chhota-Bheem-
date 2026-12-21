@@ -96,6 +96,18 @@ class GamePreferences(context: Context) {
         get() = prefs.getInt(KEY_KATHMANDU_UNLOCKED, 1).coerceIn(1, 20)
         set(value) = prefs.edit().putInt(KEY_KATHMANDU_UNLOCKED, value.coerceIn(1, 20)).apply()
 
+    var hanumanUnlockedLevel: Int
+        get() = prefs.getInt(KEY_HANUMAN_UNLOCKED, 1).coerceIn(1, 20)
+        set(value) = prefs.edit().putInt(KEY_HANUMAN_UNLOCKED, value.coerceIn(1, 20)).apply()
+
+    var damyanUnlockedLevel: Int
+        get() = prefs.getInt(KEY_DAMYAN_UNLOCKED, 1).coerceIn(1, 20)
+        set(value) = prefs.edit().putInt(KEY_DAMYAN_UNLOCKED, value.coerceIn(1, 20)).apply()
+
+    var riseKirmadaUnlockedLevel: Int
+        get() = prefs.getInt(KEY_RISE_KIRMADA_UNLOCKED, 1).coerceIn(1, 20)
+        set(value) = prefs.edit().putInt(KEY_RISE_KIRMADA_UNLOCKED, value.coerceIn(1, 20)).apply()
+
     fun getUnlockedLevelForStage(stageId: String): Int = when (stageId) {
         "patliputra" -> patliputraUnlockedLevel
         "aliens" -> aliensUnlockedLevel
@@ -103,6 +115,9 @@ class GamePreferences(context: Context) {
         "mayanagari" -> mayanagariUnlockedLevel
         "shaolin" -> shaolinUnlockedLevel
         "kathmandu" -> kathmanduUnlockedLevel
+        "hanuman" -> hanumanUnlockedLevel
+        "damyan" -> damyanUnlockedLevel
+        "rise_kirmada" -> riseKirmadaUnlockedLevel
         else -> adventureUnlockedLevel
     }
 
@@ -114,6 +129,9 @@ class GamePreferences(context: Context) {
             "mayanagari" -> mayanagariUnlockedLevel = level
             "shaolin" -> shaolinUnlockedLevel = level
             "kathmandu" -> kathmanduUnlockedLevel = level
+            "hanuman" -> hanumanUnlockedLevel = level
+            "damyan" -> damyanUnlockedLevel = level
+            "rise_kirmada" -> riseKirmadaUnlockedLevel = level
             else -> adventureUnlockedLevel = level
         }
     }
@@ -239,6 +257,9 @@ class GamePreferences(context: Context) {
         private const val KEY_MAYANAGARI_UNLOCKED = "mayanagari_unlocked_level"
         private const val KEY_SHAOLIN_UNLOCKED = "shaolin_unlocked_level"
         private const val KEY_KATHMANDU_UNLOCKED = "kathmandu_unlocked_level"
+        private const val KEY_HANUMAN_UNLOCKED = "hanuman_unlocked_level"
+        private const val KEY_DAMYAN_UNLOCKED = "damyan_unlocked_level"
+        private const val KEY_RISE_KIRMADA_UNLOCKED = "rise_kirmada_unlocked_level"
         private const val KEY_TOTAL_COINS = "total_coins"
         private const val KEY_BURST_START = "burst_start_owned"
         private const val KEY_SHIELD_START = "shield_start_owned"
